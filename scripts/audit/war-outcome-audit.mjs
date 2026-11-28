@@ -22,7 +22,7 @@ import {
   MAX_WAR_SCORE, buildOffer, demandLimit, offerCost, offerRefusal, provinceKeyOf,
   provinceWarCost, signPeace, warExpectation, warScore,
 } from '../../src/game/peace.js';
-import { atWar, declareWarNow, recordWarCasualties } from '../../src/game/diplomacy.js';
+import { MIN_WAR_TURNS, atWar, declareWarNow, recordWarCasualties, relation } from '../../src/game/diplomacy.js';
 
 section('SAVAS SONUCU / TOPRAK DEVRI DENETIMI');
 
@@ -52,6 +52,8 @@ function occupiedWar(seed, share, weeks = 40) {
   // Ilanin Siyasi Guc bedeli bu denetimin konusu degil (TASARIM.md §12).
   aggressor.power = 500;
   if (!atWar(world, aggressor.id, victim.id)) declareWarNow(game, aggressor.id, victim.id);
+  // Masa savaşın ilk MIN_WAR_TURNS haftasında kapalı (peace.talksLockedFor): savaş geriye yaşlandırılır.
+  relation(world, aggressor.id, victim.id).since -= MIN_WAR_TURNS;
 
   const theirs = world.provinces.filter((p) => p.owner === victim.id && p.econ);
   const wanted = Math.max(1, Math.round(theirs.length * share));

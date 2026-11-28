@@ -97,9 +97,6 @@ const EVENTS = [
   // Seçili filo değişti (haritada sayaca tık / panel): yük filo kimliği ya da
   // null. Filoya emir verildi: { fleet, zone, mode } (sağ tık ya da panel).
   'fleet', 'fleetOrder',
-  // Oyuncunun araştırması bitti (technology.runResearch): { techId, first }.
-  // Keşif kartı (ui/discoveryCard.js) resimli kartı açar.
-  'discovery',
 ];
 
 /** Muharebe sonucu yazısının ömrü (ms). */
@@ -1664,12 +1661,17 @@ export class Game {
    * Oyuncunun cevabı. Kabul edilirse anlaşma oyuncunun kendi masasıyla aynı
    * yoldan (`signPeace`) uygulanır; reddedilirse savaş sürer.
    */
-  resolvePeaceOffer(offerId, accept) {
+  resolvePeaceOffer(offerId, accept, { byPlayer = false } = {}) {
     const index = this.pendingPeace().findIndex((item) => item.id === offerId);
     if (index < 0) return false;
     const [entry] = this.peaceOffers.splice(index, 1);
     const from = this.world.nations[entry.from];
-    const done = accept ? signPeace(this, entry.from, entry.to, entry.offer) : false;
+    // Oyuncunun kendi tıkı RIZADIR (peace.offerRefusal consent): teklif
+    // geldikten sonra cephe oyuncu lehine kayınca "kabul" kendi beklentisine
+    // takılıp imzalanmıyordu. Hükûmetin (AUTO) cevabı eski kapıdan geçer.
+    const done = accept
+      ? signPeace(this, entry.from, entry.to, entry.offer, { consent: byPlayer })
+      : false;
     // Kabul edilip imzalanamayan teklif "reddettik" diye yazılmaz: oyuncu
     // Accept'e bastı. Savaş o arada bittiyse ya da şartlar artık
     // uygulanamıyorsa günlük bunu söylemeli.

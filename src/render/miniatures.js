@@ -2,8 +2,8 @@
 //
 // Atlaslar (assets/minis, scripts/art/unit-minis.py) nötr gri üniformayla ışığı ve
 // ayrı bir renk maskesini taşır. Elli ulus × tür × yön × kare önceden boyanamaz: bir kare
-// ilk gerektiğinde ulus rengiyle sabit hücreli bir sayfaya basılır ve sonra tek
-// drawImage'dır. Sayfa dolunca en eski hücre geri alınır.
+// ilk gerektiğinde ulusun askerî boyasıyla (UNIFORMS; ulus rengi değil) sabit hücreli bir
+// sayfaya basılır ve sonra tek drawImage'dır. Sayfa dolunca en eski hücre geri alınır.
 //
 // Bu katman simülasyonu okur ama yazmaz; görsel kayma ve yön hafızası burada tutulur.
 // Kare temposu kendi rAF döngüsü DEĞİLDİR: renderer su kadansından tik ister (due/live).
@@ -89,13 +89,11 @@ function hslRgb(h, s, l) {
 }
 
 /**
- * Ulus renginden kumaş boyası. Harita rengi doygun bir pankarttır; aynı ton üniformada
- * oyuncak gibi durur. Bu yüzden renk savaş yıllarının bitkisel boyalarına çekilir ve
- * parlaklık dar bir banda sıkışır: hem kumaş kalır hem uluslar birbirinden ayrılır.
+ * Ulus renginden gemi boyası. Harita rengi doygun bir pankarttır; aynı ton gövdede oyuncak gibi
+ * durur: renk gri donanma boyasına çekilir, parlaklık dar bir banda sıkışır. Gemi denizde
+ * durur, ülke zemininde kaybolma derdi yoktur; kara birlikleri UNIFORMS'tan boyanır.
  */
 function clothTint(nation, base, share) {
-  // Ton ülkenin, açıklık haritadan belirgin biçimde koyu: aynı renkteki ülke zemininde
-  // açık ve doygun üniforma kayboluyordu (Kerem). Kontur ve kaide tarafı ayrıca söyler.
   const rgb = hslRgb(nation.hue ?? 0, Math.min(1, ((nation.sat ?? 50) / 100) * 1.2), Math.min(1, (nation.light ?? 50) / 100));
   const mixed = rgb.map((v, i) => v * (1 - share) + base[i] * share);
   const luma = mixed[0] * 0.3 + mixed[1] * 0.59 + mixed[2] * 0.11;
@@ -103,8 +101,124 @@ function clothTint(nation, base, share) {
   const gain = target / Math.max(0.05, luma);
   return `rgb(${mixed.map((v) => Math.round(Math.min(1, v * gain) * 255)).join(',')})`;
 }
-const FIELD_DRAB = [0.62, 0.6, 0.44];
 const NAVAL_GREY = [0.66, 0.69, 0.72];
+
+/**
+ * Kara birliklerinin boyası: dönemin askerî renkleri, sRGB çarpanı olarak (atlasın nötr gri
+ * üniforması ışıkta ~0.75 okunur; çarpım feldgrauyu ~(0.32, 0.35, 0.30) verir).
+ *
+ * Ulus rengi üniformaya ve gövdeye İŞLEMEZ: figür kendi ülkesinin zemininde aynı tona gömülüp
+ * kayboluyordu (Kerem 2026-11-28: "kamuflajları ülke rengimizde kaybolup gidiyor"). Ulusu
+ * künyedeki bayrak, tarafı künyenin emayesi söyler. Alman tarzı istendiği için feldgrau öndedir
+ * (FELDGRAU_PREFER); haritası ona yakın ulus kendi zemininden en uzak boyaya geçer.
+ * cloth: üniforma (piyade, süvari, topçu mürettebatı ve topu), hull: tank gövdesi,
+ * camo: gövdenin iri lekeli ikinci/üçüncü tonu (dunkelgelb üstüne olivgrün ve rotbraun gibi).
+ */
+const UNIFORMS = [
+  { id: 'feldgrau', cloth: [0.43, 0.47, 0.40], hull: [0.64, 0.57, 0.39], camo: [[0.40, 0.44, 0.28], [0.50, 0.34, 0.25]] },
+  { id: 'haki', cloth: [0.56, 0.48, 0.34], hull: [0.48, 0.48, 0.32], camo: [[0.37, 0.32, 0.24]] },
+  { id: 'zeytin', cloth: [0.47, 0.48, 0.31], hull: [0.41, 0.48, 0.30], camo: [[0.48, 0.41, 0.29]] },
+  { id: 'gri-mavi', cloth: [0.42, 0.47, 0.52], hull: [0.42, 0.45, 0.48], camo: [[0.33, 0.39, 0.31]] },
+];
+/** Feldgrau ancak kendi zemininden bu kadar (OKLab) daha az ayrışıyorsa bırakılır. */
+const FELDGRAU_PREFER = 0.05;
+/** Atlasın üniforma grisinin ışıkta okunduğu değer (seçimde son rengi kestirmek için). */
+const ATLAS_GREY = 0.75;
+
+function srgbOklab([r, g, b]) {
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const R = lin(r);
+  const G = lin(g);
+  const B = lin(b);
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+
+const cssRgb = (rgb) => `rgb(${rgb.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255)).join(',')})`;
+
+/**
+ * Ulusun boyası: kendi harita rengine en çok zıt düşen askerî ton, feldgrau önde. Açıklık da
+ * zeminden uzaklaşır: koyu ülkede üniforma bir tık açılır, açık ülkede koyulaşır.
+ */
+function fieldPaint(nation, part) {
+  const ground = hslRgb(nation.hue ?? 0, Math.min(1, (nation.sat ?? 50) / 100), Math.min(1, (nation.light ?? 50) / 100));
+  const groundLab = srgbOklab(ground);
+  const gain = Math.max(0.72, Math.min(1.3, 1 + (0.52 - groundLab[0]) * 2));
+  let best = null;
+  for (const paint of UNIFORMS) {
+    const lab = srgbOklab(paint[part].map((v) => v * ATLAS_GREY * gain));
+    const score = Math.hypot(lab[0] - groundLab[0], lab[1] - groundLab[1], lab[2] - groundLab[2])
+      + (paint.id === 'feldgrau' ? FELDGRAU_PREFER : 0);
+    if (!best || score > best.score) best = { paint, score };
+  }
+  const { paint } = best;
+  return {
+    color: cssRgb(paint[part].map((v) => v * gain)),
+    camo: part === 'hull' ? paint.camo.map((c) => cssRgb(c.map((v) => v * gain))) : null,
+    paint: paint.id,
+  };
+}
+
+/**
+ * Tank boyasının leke deseni (hücre biriminde, 2×2 hücre; her yön başka köşesini okur).
+ * Sert kenarlı, uzun lekeler: yumuşak gürültü bu ölçekte kir gibi okunuyordu.
+ */
+function camoSheet(colors, base, cell, seed) {
+  const size = cell * 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext('2d');
+  g.fillStyle = base;
+  g.fillRect(0, 0, size, size);
+  let n = (seed | 0) || 1;
+  const rnd = () => {
+    n = Number((BigInt(n) * 16807n) % 2147483647n);
+    return n / 2147483647;
+  };
+  colors.forEach((color, layer) => {
+    g.fillStyle = color;
+    const count = layer === 0 ? 26 : 18;
+    for (let i = 0; i < count; i++) {
+      const cx = rnd() * size;
+      const cy = rnd() * size;
+      const r = cell * (0.045 + rnd() * 0.05);
+      const stretch = 1.5 + rnd() * 1.2;
+      const angle = rnd() * Math.PI;
+      const pts = Array.from({ length: 7 }, (_, k) => {
+        const a = (k / 7) * Math.PI * 2;
+        const rr = r * (0.65 + rnd() * 0.6);
+        const x = Math.cos(a) * rr * stretch;
+        const y = Math.sin(a) * rr;
+        return [cx + x * Math.cos(angle) - y * Math.sin(angle), cy + x * Math.sin(angle) + y * Math.cos(angle)];
+      });
+      g.beginPath();
+      for (let k = 0; k <= pts.length; k++) {
+        const a = pts[k % pts.length];
+        const b = pts[(k + 1) % pts.length];
+        const mx = (a[0] + b[0]) / 2;
+        const my = (a[1] + b[1]) / 2;
+        if (k === 0) g.moveTo(mx, my);
+        else g.quadraticCurveTo(a[0], a[1], mx, my);
+      }
+      g.closePath();
+      g.fill();
+    }
+  });
+  return canvas;
+}
+
+/**
+ * Siluet konturu: figürün koyu kopyası dört yöne kaydırılıp altına basılır. Eski kalın kontur
+ * (%85, hücrenin yarım pikseli kadar geniş) figürü kesilip yapıştırılmış çıkartma gibi
+ * gösteriyordu; bu ince ve yarı saydamdır, yalnız figürü zeminden ayırır. Gölgenin yumuşak
+ * kenarı az örtülü olduğu için ondan çıkan kontur da sönüktür.
+ */
+const OUTLINE = { color: 'rgba(12, 12, 9, 0.62)', share: 1 / 210, min: 0.75 };
 
 /**
  * Namlu parıltısı: namlu yönünde uzayan, düzensiz alev dilleri. Yuvarlak hale kullanılmaz;
@@ -353,20 +467,35 @@ export class MiniLayer {
 
   tintOf(nation, kind) {
     const naval = kind === 'warship' || kind === 'submarine' || kind === 'transport';
-    const key = nation.id * 2 + (naval ? 1 : 0);
+    const part = naval ? 0 : kind === 'armor' ? 2 : 1;
+    const key = nation.id * 3 + part;
     const stamp = `${nation.hue}|${nation.sat}|${nation.light}`;
     let row = this.tints.get(key);
     if (!row || row.stamp !== stamp) {
-      const color = naval ? clothTint(nation, NAVAL_GREY, 0.62) : clothTint(nation, FIELD_DRAB, 0.28);
-      let id = this.tintIds.get(color);
+      const paint = naval ? { color: clothTint(nation, NAVAL_GREY, 0.62), camo: null } : fieldPaint(nation, part === 2 ? 'hull' : 'cloth');
+      // Aynı boyayı alan uluslar defterde aynı hücreleri paylaşır: kimlik boyanın kendisidir.
+      const name = paint.camo ? `${paint.color}|${paint.camo.join('|')}` : paint.color;
+      let id = this.tintIds.get(name);
       if (id === undefined) {
         id = this.tintIds.size;
-        this.tintIds.set(color, id);
+        this.tintIds.set(name, id);
       }
-      row = { stamp, color, id };
+      row = { stamp, color: paint.color, camo: paint.camo, paint: paint.paint ?? 'naval', id };
       this.tints.set(key, row);
     }
     return row;
+  }
+
+  /** Tankın leke deseni; boya ve hücre boyu başına bir kez çizilir. */
+  camoFor(tint, cell) {
+    this.camoSheets ??= new Map();
+    const key = `${tint.id}|${cell}`;
+    let sheet = this.camoSheets.get(key);
+    if (!sheet) {
+      sheet = camoSheet(tint.camo, tint.color, cell, 7919 + tint.id * 31);
+      this.camoSheets.set(key, sheet);
+    }
+    return sheet;
   }
 
   /** Atlasın hücre boyu: yeni pişirimler kendi ölçüsünü taşır, eskiler (deniz) varsayılanı. */
@@ -399,7 +528,7 @@ export class MiniLayer {
     this.plateMemo.clear();
   }
 
-  /** Ulus rengiyle boyanmış kare; bütçe bittiyse -1. */
+  /** Askerî boyayla boyanmış kare; bütçe bittiyse -1. */
   slot(book, atlas, kindIdx, tint, dir, frame) {
     const key = (tint.id * 8 + kindIdx) * 160 + dir * 20 + frame;
     let slot = book.slots.get(key);
@@ -417,18 +546,25 @@ export class MiniLayer {
     const C = this.cellOf(atlas);
     const maskScale = atlas.meta.maskScale ?? MINI_ATLAS.maskScale;
     const M = C / maskScale;
-    // Eski pişirim (deniz) yarım çözünürlüklü maske ve koyu kontur ister. Yenisi ikisini de
-    // istemez: tam maske ulus rengini yüze ve tüfeğe taşırmaz, siluet Blender'daki arka
-    // ışıkla ayrılır. Kontur figürü kesilip yapıştırılmış bir çıkartma gibi gösteriyordu.
+    // Eski pişirim (deniz) yarım çözünürlüklü maske ve kalın koyu kontur ister. Yenisi tam
+    // maskelidir (boya yüze ve tüfeğe taşmaz) ve yalnız ince konturu alır (OUTLINE): arka
+    // ışık tek başına figürü kendi tonundaki zeminden ayırmaya yetmiyordu.
     const legacy = maskScale > 1;
     const sx = frame * C;
     const sy = dir * C;
-    // Üniforma katmanı: ışık × ulus rengi, örtü tabandan, pay maskeden.
+    // Üniforma katmanı: ışık × askerî boya (tankta leke deseni), örtü tabandan, pay maskeden.
     s.globalCompositeOperation = 'copy';
     s.drawImage(atlas.base, sx, sy, C, C, 0, 0, cell, cell);
     s.globalCompositeOperation = 'multiply';
-    s.fillStyle = tint.color;
-    s.fillRect(0, 0, cell, cell);
+    if (tint.camo) {
+      // Her yön desenin başka bir köşesini okur: sekiz yönde aynı leke tekrar etmesin.
+      const ox = ((dir * 0.37) % 1) * cell;
+      const oy = ((dir * 0.61) % 1) * cell;
+      s.drawImage(this.camoFor(tint, cell), ox, oy, cell, cell, 0, 0, cell, cell);
+    } else {
+      s.fillStyle = tint.color;
+      s.fillRect(0, 0, cell, cell);
+    }
     s.globalCompositeOperation = 'destination-in';
     s.drawImage(atlas.base, sx, sy, C, C, 0, 0, cell, cell);
     if (legacy) {
@@ -440,23 +576,21 @@ export class MiniLayer {
       mk.globalCompositeOperation = 'source-over';
       for (const [ox, oy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) mk.drawImage(atlas.mask, frame * M, dir * M, M, M, ox, oy, cell, cell);
       s.drawImage(book.maskCanvas, 0, 0);
-      // Kontur: siluetin koyu kopyası dört yöne bir piksel kaydırılır, figür üstüne gelir.
-      const ln = book.lctx;
-      ln.globalCompositeOperation = 'copy';
-      ln.drawImage(atlas.base, sx, sy, C, C, 0, 0, cell, cell);
-      ln.globalCompositeOperation = 'source-in';
-      ln.fillStyle = 'rgba(8, 10, 12, 0.85)';
-      ln.fillRect(0, 0, cell, cell);
-      ln.globalCompositeOperation = 'source-over';
     } else s.drawImage(atlas.mask, sx, sy, C, C, 0, 0, cell, cell);
+    // Kontur: siluetin koyu kopyası dört yöne kaydırılıp figürün altına basılır.
+    const ln = book.lctx;
+    ln.globalCompositeOperation = 'copy';
+    ln.drawImage(atlas.base, sx, sy, C, C, 0, 0, cell, cell);
+    ln.globalCompositeOperation = 'source-in';
+    ln.fillStyle = legacy ? 'rgba(8, 10, 12, 0.85)' : OUTLINE.color;
+    ln.fillRect(0, 0, cell, cell);
+    ln.globalCompositeOperation = 'source-over';
     const local = slot % book.perPage;
     const x = (local % book.cols) * cell;
     const y = Math.floor(local / book.cols) * cell;
     g.clearRect(x, y, cell, cell);
-    if (legacy) {
-      const o = Math.max(0.75, cell / 120);
-      for (const [ox, oy] of [[o, 0], [-o, 0], [0, o], [0, -o]]) g.drawImage(book.lineCanvas, x + ox, y + oy);
-    }
+    const o = legacy ? Math.max(0.75, cell / 120) : Math.max(OUTLINE.min, cell * OUTLINE.share);
+    for (const [ox, oy] of [[o, 0], [-o, 0], [0, o], [0, -o]]) g.drawImage(book.lineCanvas, x + ox, y + oy);
     g.drawImage(atlas.base, sx, sy, C, C, x, y, cell, cell);
     g.globalCompositeOperation = 'source-atop';
     g.drawImage(scratch, x, y);

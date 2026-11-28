@@ -150,10 +150,13 @@
 }
 /* Gösterge şeridi kutusundan taşıp saat kasasının altına giriyordu (ölçüldü: 1920'de 13,
    1600'de 21, 1366'da 34, 1280'de 77 px): içerik kutuya sığacak kadar küçülür. */
-@media (max-width: 1920px) { .top-stats { zoom: 0.98; } }
-@media (max-width: 1699px) { .top-stats { zoom: 0.96; } }
-@media (max-width: 1439px) { .top-stats { zoom: 0.92; } }
-@media (max-width: 1319px) { .top-stats { zoom: 0.84; } }
+/* 1920'de kaynak tepsisi döner sayaç saatin altına 34 px taşıyordu (2026-11-29 ölçüldü): 0.98 → 0.93 (arada ~25 px). */
+/* Yeni saat ve kriz küresi sağ sütunu genişletti; şerit taşınca ortalanıp künye adının
+   üstüne biniyordu (1600'de 28 px, 1366'da ad yarıda kesik). Dar pencerede bir kademe daha küçük. */
+@media (max-width: 1920px) { .top-stats { zoom: 0.9; } }
+@media (max-width: 1699px) { .top-stats { zoom: 0.85; } }
+@media (max-width: 1439px) { .top-stats { zoom: 0.81; } }
+@media (max-width: 1319px) { .top-stats { zoom: 0.76; } }
 
 /* --- 4. Tarih plakası --------------------------------------------------- */
 .tc-cal {
@@ -1195,6 +1198,24 @@ select option { background: #11181b; color: #e8dcc0; }
 }
 .nation-crest .nation-flag .flag-canvas { display: block; }
 
+/* --- KÜNYE BAYRAĞI (2026-11-29; Kerem: "sol üstteki bayrak dalgalansın, asılma hali kötü,
+   gerçek bir bayrak gibi gözüksün, dokusu blenderden ultra realistik") --------------------
+   Asılı sancak (çubuk + kelepçe, 11-28) kalktı; dosyaları assets/flag/rod.png, clamp.png
+   yerinde. Bez yalnız sol kenarından tutulur, gönder YOK (11-25: "direkte durması hoşuma
+   gitmedi"): flagWave 'fly', Blender'da simüle edilip Cycles'ta ışıklanmış atlas
+   (`scripts/art/flag-cloth.py --fly`) + Blender dokuma karosu. Bez köşeyi doldurur
+   (11-28: "çok boşlukta duruyor"): kap künyenin sol yarısı kadar, dalganın sarkması
+   sekme şeridinin sol boşluğuna iner. Gölge bezin alfasından (drop-shadow), kutu değil. */
+/* Ölçü SANCAK bölümündeki kırılımlar (künye yazısı ve sekme şeridi buna göre başlar);
+   yalnız konum: bez üst çubuğun içinde biraz yukarıda durur, dalga aşağı sarkar. */
+:root { --flag-x: 12px; --flag-y: 10px; }
+.nation-crest .nation-flag {
+  z-index: 1;
+  filter: drop-shadow(4px 6px 6px rgba(0, 0, 0, 0.55)) drop-shadow(1px 1px 1px rgba(0, 0, 0, 0.35));
+}
+.nation-crest::before,
+.nation-crest::after { display: none; }
+
 /* --- SAVAŞ SANCAKLARI (ui/warBanners.js) -------------------------------------
    Sekme şeridinin ALTINDAN iner: katman başlığın bir altında, haritanın ve ekranların
    üstünde. Tıklamayı hiçbir zaman tutmaz. */
@@ -1947,3 +1968,144 @@ button.nd-coast:hover { text-decoration: underline; }
 @media (max-width: 1899px) { .turn-control { zoom: 0.95; } }
 @media (max-width: 1599px) { .turn-control { zoom: 0.92; } }
 @media (max-width: 1439px) { .turn-control { zoom: 0.88; } }
+
+/* --- DÖNER SAYAÇ (saat; 2026-11-28 konsept B, 2026-11-29 fotoğraf gerçekliği) -------------
+   Kerem: Blender'da pişen ilk sürüm "hiç beğenmedim uyumsuz" (düz, soluk sarı pirinç; yanındaki
+   kriz küresi fotoğraf gerçekliğinde). Parçalar artık Codex fotoğrafı (URETIM-LISTESI §31,
+   assets/ui/clock3; dilim slice-sheets.py NATIVE): koyu yağlı çelik levha, eskimiş pirinç
+   çerçeveli üç döner kart penceresi, etiket yarığı, beş kol yuvası, şalter yuvası, iki düğme
+   yuvası TEK resimdedir; kollar, şalter ve +/− ayrı parçadır. Yerleşim levha resminin kendi
+   ölçüsünden (1020×201) oranlanmıştır: levha 312×61.5 CSS px, katsayı 0.3059.
+   Rakam ve ay adı HTML (dil ve tarih değişir), kartın menteşe çizgisi rakamın üstünden geçer.
+   JS yalnız .active (seçili kol) ve kökte .is-paused yazar; tarih değişen pencere döner.
+   Eski Blender parçaları assets/ui/clock2, takvim yaprağı assets/ui/clock'ta duruyor. */
+.clk {
+  position: relative;
+  flex: none;
+  width: 312px;
+  height: 61.5px;
+  background: url('../assets/ui/clock3/plate.webp') 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6));
+}
+.clk button { position: absolute; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; background-size: 100% 100%; cursor: var(--cur-pointer); }
+/* Kart pencereleri levha resmindedir: sayaç kutusu yalnız konum taşır. */
+.clk-counter { position: absolute; inset: 0; pointer-events: none; }
+.clk-win { position: absolute; top: 11.9px; height: 29.7px; overflow: hidden; perspective: 70px; }
+.clk-day { left: 21.7px; width: 27.5px; }
+.clk-month { left: 52.9px; width: 38.2px; }
+.clk-year { left: 94.5px; width: 55.1px; }
+.clk-win > b {
+  display: block;
+  height: 100%;
+  color: #ebe1c5;
+  font: 600 21px/29.7px var(--font-display);
+  text-align: center;
+  text-shadow: 0 1px 1px #000;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.clk-month > b { font-size: 15.5px; letter-spacing: 0.06em; }
+.clk-year > b { font-size: 20px; letter-spacing: 0.02em; }
+/* Menteşe: döner kartın iki yarısını ayıran çizgi rakamın ÜSTÜNDEN geçer (gerçek kartta da). */
+.clk-win::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 0.5px);
+  height: 1px;
+  background: rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+}
+@keyframes clk-flip {
+  0% { transform: rotateX(0deg); }
+  45% { transform: rotateX(-88deg); filter: brightness(0.55); }
+  55% { transform: rotateX(88deg); filter: brightness(0.55); }
+  100% { transform: rotateX(0deg); }
+}
+:root[data-motion="on"] .clk-win.flip > b { animation: clk-flip 0.18s ease-in-out; }
+/* Durum yazısı levhanın etiket yarığına kazınmış gibi: küçük versal, yarığın ortasında. */
+.clk-status {
+  position: absolute;
+  left: 18.7px;
+  top: 49.6px;
+  width: 134.3px;
+  overflow: hidden;
+  color: #c9d6bf;
+  font: 700 8.5px/8px var(--font-ui);
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 0 #000;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.clk.is-paused .clk-status { color: #f2b45e; }
+/* Kollar yuvanın ortasındaki mile takılıdır: yukarıda topuz yuvanın üstüne, seçili (aşağıda)
+   kolda alta taşar. Hız numarası yuvanın kolun örtmediği yarısında okunur. */
+.clk-bank { position: absolute; inset: 0; pointer-events: none; }
+/* .clk button'ın %100 boy kuralını geçmek için .clk ile nitelenir (kol resmi gerilmesin). */
+.clk .clk-lever {
+  top: 6px;
+  width: 10.5px;
+  height: 51px;
+  pointer-events: auto;
+  background-image: url('../assets/ui/clock3/lever_up.webp');
+  background-size: 10.5px 30px;
+  /* Mil (resmin %86'sı) yuvanın ortasında: y = 30.9 − 0.86 × 30 − 6. */
+  background-position: center -0.6px;
+}
+.clk-lever:nth-child(1) { left: 166.9px; }
+.clk-lever:nth-child(2) { left: 181.3px; }
+.clk-lever:nth-child(3) { left: 196px; }
+.clk-lever:nth-child(4) { left: 210.7px; }
+.clk-lever:nth-child(5) { left: 225.4px; }
+.clk .clk-lever.active { background-image: url('../assets/ui/clock3/lever_down.webp'); background-position: center 20.4px; }
+.clk-lever > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 31px;
+  color: #d8cdb0;
+  font: 800 7.5px/8px var(--font-ui);
+  font-style: normal;
+  text-align: center;
+  text-shadow: 0 1px 0 #000;
+}
+.clk-lever.active > i { top: 12px; color: #ff9a7a; }
+.clk-lever:hover { filter: brightness(1.15); }
+/* Şalter: akarken yukarı, duraklatılmışken aşağı (mil yuvanın ortasında). */
+.clk .clk-switch {
+  left: 252.2px;
+  top: 4px;
+  width: 9.6px;
+  height: 54px;
+  background-image: url('../assets/ui/clock3/toggle_up.webp');
+  background-size: 9.6px 30.7px;
+  background-position: center 0.35px;
+}
+.clk.is-paused .clk-switch.clk-switch { background-image: url('../assets/ui/clock3/toggle_down.webp'); background-size: 9.6px 31.6px; background-position: center 22.65px; }
+.clk-switch:hover { filter: brightness(1.12); }
+.clk-steps { position: absolute; left: 275.7px; top: 6.8px; width: 20px; height: 45.4px; }
+.clk-step { left: 0; width: 20px; height: 20.4px; }
+.clk-step.plus { top: 0; background-image: url('../assets/ui/clock3/btn_plus.webp'); }
+.clk-step.minus { top: 25px; background-image: url('../assets/ui/clock3/btn_minus.webp'); }
+.clk-step:hover { filter: brightness(1.12); }
+.clk button:active { transform: translateY(1px); filter: brightness(0.92); }
+.clk button:focus-visible { outline: 1px solid rgba(241, 217, 156, 0.55); outline-offset: 1px; }
+/* Levha eskisiyle aynı genişlikte (312): ölçek kırılımları aynı kaldı, soldaki kaynak
+   tepsisine ve kriz küresine yer açık. */
+.clk { zoom: 0.87; }
+@media (max-width: 1899px) { .clk { zoom: 0.84; } }
+@media (max-width: 1599px) { .clk { zoom: 0.8; } }
+@media (max-width: 1439px) { .clk { zoom: 0.76; } }
+
+/* Künye adı 1920'de Output kartına değiyordu (2026-11-29; `.top-stats` 0.93 yakınlaştırılınca kart
+   sola kaydı). Ad bir punto küçülür, harf aralığı daralır; uzun adlar yine üç noktayla kesilir. */
+@media (max-width: 1920px) and (min-width: 1500px) {
+  .nation-text b { font-size: 20px; letter-spacing: 0.045em; }
+  .nation-badge { padding-right: 12px; }
+}
+@media (max-width: 1499px) { .nation-text b { font-size: 18px; letter-spacing: 0.04em; } }
+/* Kaynak tepsisi şerit kutusundan ~10 px taşar; kriz küresi ona binmesin (2026-11-29 ölçüldü). */
+.topbar-right .crisis-globe { margin-left: 12px; }

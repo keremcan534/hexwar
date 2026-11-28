@@ -33,6 +33,7 @@ import {
 import { inSupplyCrisis, unitSupply } from './econ/bills.js';
 import { LAWS, lawIndex } from './laws.js';
 import { politicsAI, setLaw } from './politics.js';
+import { programmeAI } from './programme.js';
 import { unificationAI } from './unification.js';
 import { decisionBlockers, decisionsAI, takeDecision } from './decisions.js';
 import { delegationActive, isDelegated, noteDelegated } from './delegation.js';
@@ -847,6 +848,8 @@ export function runNationAI(game, nation, rng) {
   supplyAI(game, nation);
   spend(game, nation);
   politicsAI(game, nation);
+  // Parti programı: elde yetki varsa hükûmetin bölümünden bir kademe (programme.js).
+  programmeAI(game, nation);
   economyAI(game, nation);
   unificationAI(game, nation);
   decisionsAI(game, nation);
@@ -950,6 +953,14 @@ export function runDelegatedAI(game, nation, rng) {
         crackdown: [`The ${name} were crushed.`, 'The government chose force over the loss of land.'],
       }[moved.action];
       if (lines) noteDelegated(game, nation, 'reforms', lines[0], lines[1]);
+    }
+  }
+  // Parti programı ayrı anahtardır: yasaları elde tutup programı kabineye bırakmak mümkün.
+  if (delegationActive(nation, 'programme', turn)) {
+    const adopted = programmeAI(game, nation);
+    if (adopted.length) {
+      noteDelegated(game, nation, 'programme', `Programme: ${adopted.join(', ')} adopted.`,
+        'The government had mandate to spend.');
     }
   }
   // Politika alanları kendi sürekli emriyle devredilir (orders.setPolicyOrder).

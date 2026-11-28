@@ -1,0 +1,333 @@
+/* ==========================================================================
+   PARTİ PROGRAMI (F1, ui/programmeScreen.js; TASARIM §20).
+
+   Yetenek ağacı penceresi: dört bölüm yan yana, bölüm üç sütun × beş satır
+   simge. Hâl biçimden okunur, yalnız renkten değil: alınmış düğüm pirinç
+   halka, alınabilir yeşil halka, yasalaşmış çift halka, uyuyan soluk ve kesik
+   kademe pulu, kilitli gri. Bölüm partisinin rengini üstteki şeritte ve dikey
+   bir tonda taşır (radyal hale yok). Yerleşim ve malzeme burada; kaplama
+   katmanında yüklenir (index.html).
+   ========================================================================== */
+
+.prg-screen {
+  --ico: 54px;
+  --row-gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.prg-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 8px;
+  align-items: start;
+}
+.prg-tree {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+
+/* Gösterge kartının ikonu kendi emaye madalyonudur: sikke yuvası istemez, yuvayı doldurur. */
+.prg-screen .k-kpi-ico > img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85)); }
+
+/* --- Bölüm --------------------------------------------------------------- */
+.prg-sec {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 10px 12px;
+  border-top: 3px solid var(--party);
+}
+.prg-sec::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 150px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--party) 22%, transparent), transparent);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.prg-sec.is-governing {
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--party) 70%, #f1d99c), 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+.prg-sec.is-governing::before { opacity: 1; }
+.prg-sec > * { position: relative; }
+
+.prg-sec-head {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.prg-sec-emblem { width: 42px; height: 42px; }
+.prg-sec-emblem img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8)); }
+.prg-sec:not(.is-governing) .prg-sec-emblem img { filter: grayscale(0.5) brightness(0.8) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8)); }
+.prg-sec-name { display: flex; flex-direction: column; min-width: 0; }
+.prg-sec-name b {
+  overflow: hidden;
+  color: #fff1d0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prg-sec-name small {
+  overflow: hidden;
+  color: var(--text-mute);
+  font-size: 11px;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prg-sec-status {
+  padding: 2px 7px;
+  border: 1px solid rgba(214, 186, 120, 0.35);
+  border-radius: 9px;
+  color: var(--text-mute);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.prg-sec-status.is-on {
+  border-color: #f1d99c;
+  background: color-mix(in oklab, var(--party) 55%, #1a1208);
+  color: #fff3d6;
+}
+
+.prg-sec-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.prg-sec-meta small { color: var(--text-dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.prg-sec-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(214, 186, 120, 0.25);
+}
+.prg-sec-bar > i { display: block; height: 100%; background: linear-gradient(180deg, #f3dc9f, #a9843f); }
+
+.prg-platform {
+  margin: 0;
+  overflow: hidden;
+  color: #b9d68a;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prg-sec:not(.is-governing) .prg-platform { color: var(--text-faint); }
+
+/* --- Izgara: kapı sütunu + üç damar -------------------------------------- */
+.prg-grid {
+  display: grid;
+  grid-template-columns: 16px repeat(3, minmax(0, 1fr));
+  row-gap: var(--row-gap);
+  column-gap: 4px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(174, 139, 74, 0.18);
+}
+.prg-col-head {
+  grid-row: 1;
+  overflow: hidden;
+  margin-bottom: -4px;
+  color: rgba(214, 186, 120, 0.7);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.prg-gate {
+  grid-column: 1;
+  align-self: start;
+  margin-top: calc(var(--ico) / 2 - 8px);
+  color: var(--text-faint);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+.prg-gate:not(.is-open):not(:empty) { color: #c98a6a; }
+.prg-gate.is-open { color: rgba(214, 186, 120, 0.75); }
+
+/* --- Düğüm ---------------------------------------------------------------- */
+.prg-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: default;
+  font: inherit;
+}
+.prg-node.is-open { cursor: pointer; }
+.prg-ico {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--ico);
+  height: var(--ico);
+  border-radius: 50%;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+.prg-ico img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85)); }
+.prg-node b {
+  display: -webkit-box;
+  min-height: 2.3em;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.prg-rank {
+  position: absolute;
+  top: calc(var(--ico) - 15px);
+  left: calc(50% + var(--ico) / 2 - 18px);
+  min-width: 26px;
+  padding: 0 4px;
+  border: 1px solid rgba(214, 186, 120, 0.6);
+  border-radius: 8px;
+  background: #0a0e10;
+  color: var(--text);
+  font-size: 10.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+/* Hâller. */
+.prg-node.is-locked .prg-ico img { filter: grayscale(1) brightness(0.5) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85)); }
+.prg-node.is-locked b { color: var(--text-faint); }
+.prg-node.is-locked .prg-rank { border-color: rgba(150, 150, 150, 0.35); color: var(--text-faint); }
+.prg-node.is-open .prg-ico { box-shadow: 0 0 0 2px #9fcf6a, 0 0 0 4px rgba(0, 0, 0, 0.55); }
+.prg-node.is-open b { color: var(--text); }
+.prg-node.is-open .prg-rank { border-color: #9fcf6a; color: #d8f0b8; }
+.prg-node.is-ready .prg-ico { box-shadow: 0 0 0 1px rgba(214, 186, 120, 0.55); }
+.prg-node.is-maxed .prg-ico { box-shadow: 0 0 0 2px #f1d99c, 0 0 0 4px rgba(0, 0, 0, 0.55); }
+.prg-node.is-maxed b { color: #f6e2a8; }
+.prg-node.is-maxed .prg-rank { border-color: #f1d99c; background: linear-gradient(180deg, #f3dc9f, #b28c45); color: #1c1306; }
+/* Alınmış ama tam olmayan: halka yarım pirinç (sol yarı dolu). */
+.prg-node.is-active:not(.is-maxed) .prg-rank { border-color: #f1d99c; color: #f6e2a8; }
+/* Yasalaşmış: çift halka (biçim, renkten bağımsız okunur). */
+.prg-node.is-enshrined .prg-ico::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 1px solid rgba(241, 217, 156, 0.55);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.prg-node.is-enshrined.is-maxed .prg-ico::after { border-color: #f1d99c; border-width: 2px; }
+/* Uyuyan: parti iktidarda değil, kademe duruyor. */
+.prg-node.is-asleep .prg-ico img { filter: grayscale(0.75) brightness(0.7) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85)); }
+.prg-node.is-asleep .prg-ico { box-shadow: 0 0 0 2px rgba(241, 217, 156, 0.35), 0 0 0 4px rgba(0, 0, 0, 0.55); }
+.prg-node.is-asleep .prg-rank { border-style: dashed; background: #0a0e10; color: var(--text-mute); }
+.prg-node.is-asleep b { color: var(--text-mute); }
+.prg-sec:not(.is-governing) .prg-node.is-locked .prg-ico img,
+.prg-sec:not(.is-governing) .prg-node.is-ready .prg-ico img { filter: grayscale(0.85) brightness(0.55) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85)); }
+
+.prg-node:hover .prg-ico, .prg-node.is-inspected .prg-ico, .prg-node:focus-visible .prg-ico { transform: scale(1.07); }
+.prg-node.is-inspected b, .prg-node:hover b { color: #fff3d6; }
+.prg-node:focus-visible { outline: none; }
+.prg-node:focus-visible .prg-ico { outline: 2px solid #f6e2a8; outline-offset: 5px; }
+
+/* Önkoşul: bir üst satırdan inen boru; önkoşul tamsa yanar. */
+.prg-node.has-req::before {
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--row-gap) - 4px);
+  left: 50%;
+  width: 3px;
+  height: calc(var(--row-gap) + 4px);
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #3a3426, #1b1810);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.prg-node.has-req.req-met::before { background: linear-gradient(180deg, #f3dc9f, #a9843f); }
+
+/* --- İnceleme paneli -------------------------------------------------------- */
+.prg-inspector { position: sticky; top: 0; }
+.prg-hero .tq-hero-art > img {
+  width: 128px;
+  height: 128px;
+  margin-bottom: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.7));
+}
+.prg-hero { background: linear-gradient(180deg, color-mix(in oklab, var(--party) 30%, #0b1b2a), #070f17); }
+.prg-hero.is-locked .tq-hero-art { filter: grayscale(0.85) brightness(0.7); }
+.prg-enshrined-tag { color: #f1d99c; font-size: 11px; font-style: normal; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.prg-enshrine-note { margin: 0; color: #f1d99c; font-size: 12px; }
+.prg-needs { display: flex; flex-direction: column; gap: 3px; margin: 0; padding-left: 18px; color: #e0b090; font-size: 12.5px; }
+.tq-eff.is-asleep b, .tq-eff.is-asleep span { opacity: 0.55; }
+/* Lejant: düğümün kendi halkası, küçük. */
+.prg-legend .lg.prg-lg { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #1d2a38; }
+.prg-legend .lg.prg-lg.is-maxed { box-shadow: 0 0 0 2px #f1d99c; }
+.prg-legend .lg.prg-lg.is-open { box-shadow: 0 0 0 2px #9fcf6a; }
+.prg-legend .lg.prg-lg.is-ready { box-shadow: 0 0 0 1px rgba(214, 186, 120, 0.55); }
+.prg-legend .lg.prg-lg.is-asleep { background: #2a2c2e; box-shadow: 0 0 0 2px rgba(241, 217, 156, 0.35); }
+.prg-legend .lg.prg-lg.is-locked { background: #15191b; box-shadow: 0 0 0 1px rgba(150, 150, 150, 0.35); }
+.prg-legend .lg.prg-lg-ens { background: #6d5630; box-shadow: 0 0 0 2px #0a0e10, 0 0 0 3px #f1d99c; }
+
+/* --- Dar pencere ------------------------------------------------------------ */
+@media (max-width: 1700px) {
+  .prg-screen { --ico: 48px; --row-gap: 12px; }
+  .prg-body { grid-template-columns: minmax(0, 1fr) 272px; }
+}
+@media (max-width: 1450px) {
+  .prg-screen { --ico: 42px; --row-gap: 11px; }
+  .prg-body { grid-template-columns: minmax(0, 1fr) 250px; }
+  .prg-sec { padding: 8px 6px 10px; }
+  .prg-sec-head { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 6px; }
+  .prg-sec-emblem { width: 34px; height: 34px; }
+  .prg-sec-name b { font-size: 16px; }
+  .prg-node b { font-size: 10.5px; }
+  .prg-sec-status { padding: 1px 5px; font-size: 9px; }
+}
+
+/* Kısa pencere (1366×768, 1536×864): beş satırlık ağaç ve inceleme sayfa kaydırmadan sığsın.
+   İkon ve satır aralığı küçülür, şiar ve lejant düşer (şiar başlığın ipucundadır), plaka kısalır. */
+@media (max-height: 900px) {
+  .prg-screen { --ico: 40px; --row-gap: 8px; gap: 6px; }
+  .prg-sec { gap: 4px; padding-top: 6px; padding-bottom: 8px; }
+  .prg-sec-head { grid-template-columns: 32px minmax(0, 1fr) auto; }
+  .prg-sec-emblem { width: 32px; height: 32px; }
+  .prg-sec-name b { font-size: 16px; }
+  .prg-sec-name small { display: none; }
+  .prg-grid { padding-top: 5px; }
+  .prg-node { gap: 2px; }
+  .prg-node b { min-height: 2.2em; font-size: 10.5px; line-height: 1.1; }
+  .prg-legend { display: none; }
+  .prg-hero { height: 128px; }
+  .prg-hero .tq-hero-art > img { width: 84px; height: 84px; margin-bottom: 30px; }
+  .prg-inspector { gap: 8px; padding: 10px 12px; }
+  .prg-inspector .tq-desc { font-size: 14px; }
+}
+@media (max-height: 800px) {
+  .prg-screen { --ico: 36px; --row-gap: 6px; }
+  .prg-platform { font-size: 10.5px; }
+  .prg-col-head { font-size: 9px; }
+}

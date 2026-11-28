@@ -29,6 +29,7 @@
 // Katman notu: yalnız DOM. Oyun durumuna sağlayıcılar üzerinden erişir.
 
 import { localRect, viewport } from './uiScale.js';
+import { MATCHED, TERMS, termIcon, termKeyOf } from './tipTerms.js';
 
 /**
  * Birinci katman: oyuncu gerçekten "ne bu?" diye durmuş olmalı. 550 ms'de
@@ -68,7 +69,10 @@ function esc(s) {
  *   { type:'simple',    title, text }
  *   { type:'breakdown', title, value, note, rows:[{label,value,tone}], effects, text }
  *   { type:'mechanic',  title, text, effects, rows, footer }
+ *   { type:'define',    title, icon, value, text }   — iç kartın tek cümlelik terimi
  *
+ * `icon` (sözlük anahtarı, tipTerms.js) başlığın önüne minik ikon koyar; `icons:false`
+ * kartın metnine ikon konmasını kapatır.
  * `rows` bir FORMÜLÜN parçalarıdır: "neden bu değer" sorusunun cevabı.
  * `effects` sonuçlardır: "bu değer neyi değiştiriyor". `text`, `note` ve
  * `footer` ham HTML'dir (tipTerm terimleri buradan girer); satır etiketleri
@@ -136,9 +140,86 @@ function effectTone(row) {
   return '';
 }
 
+/* --------------------------------------------------------------------------
+   TERİMLER VE MİNİK İKONLAR (Kerem 2026-11-28). İki işaret, tek sözlük (tipTerms.js):
+     [[anahtar]] ya da [[anahtar|etiket]]  → altı çizili terim; üstüne gelince tek
+                                             cümlelik iç kart açılır ('def').
+     sözlükteki kavramın düz metindeki İLK geçişi → önüne 16 px ikon (decorate).
+   İkon yalnız ana fikirde ve kesik çizginin altındaki metinde durur; döküm satırları
+   formüldür, ikonla kalabalıklaşmaz (satır isterse `row.icon` verir).
+   -------------------------------------------------------------------------- */
+
+/** Kart başına en çok bu kadar metin ikonu (başlığınki hariç): üçü tek cümlede serpiştirme gibi okundu. */
+const ICON_CAP = 2;
+
+/** `[[anahtar|etiket]]` → terim. Etiket çağıranın HTML'idir (düz metin kartında zaten kaçırılmış). */
+function expandMarks(html) {
+  if (!html || !String(html).includes('[[')) return html;
+  return String(html).replace(/\[\[([A-Za-z_]+)(?:\|([^\]]*))?\]\]/g, (match, key, label) => {
+    const entry = TERMS[key];
+    const text = label || entry?.word || entry?.name?.toLowerCase() || key;
+    if (!entry?.text || !providers.has('def')) return text;
+    return `<span class="tip-term" data-tip="def" data-tip-arg="${esc(key)}">${text}</span>`;
+  });
+}
+
+const attrOf = (tag, name) => new RegExp(`${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
+
+/** Düz metin parçasında görülmemiş kavramların ilk geçişine ikon; en erken eşleşme önce. */
+function iconWords(text, state) {
+  let out = '';
+  let rest = text;
+  while (state.left > 0 && rest) {
+    let best = null;
+    for (const key of MATCHED) {
+      if (state.seen.has(key)) continue;
+      const m = TERMS[key].match.exec(rest);
+      if (m && (!best || m.index < best.index || (m.index === best.index && m[0].length > best.length))) {
+        best = { key, index: m.index, length: m[0].length };
+      }
+    }
+    if (!best) break;
+    state.seen.add(best.key);
+    state.left -= 1;
+    out += `${rest.slice(0, best.index)}<span class="tip-icw">${termIcon(best.key)}${rest.slice(best.index, best.index + best.length)}</span>`;
+    rest = rest.slice(best.index + best.length);
+  }
+  return out + rest;
+}
+
+/**
+ * Metne ikon serper — ama ölçülü: terim (altı çizili) kendi ikonunu başında taşır,
+ * düz kelime ikonunu yalnız sözlükte `match` varsa ve kavram bu kartta ilk kez
+ * geçiyorsa alır. Etiketlerin içine dokunulmaz.
+ */
+function decorate(html, state) {
+  if (!html || state.left <= 0) return html;
+  const parts = String(html).split(/(<[^>]+>)/);
+  let inTerm = false;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (i % 2) {
+      if (part.startsWith('<span') && part.includes('class="tip-term"')) {
+        inTerm = true;
+        const key = termKeyOf(attrOf(part, 'data-tip'), attrOf(part, 'data-tip-arg'));
+        if (key && !state.seen.has(key) && state.left > 0 && termIcon(key)) {
+          state.seen.add(key);
+          state.left -= 1;
+          parts[i] = part + termIcon(key);
+        }
+      } else if (inTerm && part === '</span>') {
+        inTerm = false;
+      }
+      continue;
+    }
+    if (!inTerm && state.left > 0) parts[i] = iconWords(part, state);
+  }
+  return parts.join('');
+}
+
 function render(data) {
   if (!data) return '';
-  const label = (row) => row.labelHtml ?? esc(row.label);
+  const label = (row) => `${row.icon ? termIcon(row.icon) : ''}${row.labelHtml ? expandMarks(row.labelHtml) : esc(row.label)}`;
   const rows = (data.rows ?? []).map((row) => `
     <div class="tip-row ${row.tone ?? ''}">
       <span>${label(row)}</span>
@@ -149,17 +230,21 @@ function render(data) {
       <span>${label(row)}</span>
       <b class="${effectTone(row)}">${esc(String(row.value))}</b>
     </div>`).join('');
-  const [lead, more] = data.text ? splitLead(data.text) : ['', ''];
-  const extra = [more, data.footer].filter(Boolean).map((part) => `<p>${toneNumbers(part)}</p>`).join('');
+  const [lead, more] = data.text ? splitLead(expandMarks(data.text)) : ['', ''];
+  // Başlığın ikonu kavramı zaten söyler: aynı ikon metinde ikinci kez çıkmaz.
+  const icons = { seen: new Set(data.icon ? [data.icon] : []), left: data.icons === false ? 0 : ICON_CAP };
+  const leadHtml = lead ? decorate(toneNumbers(lead), icons) : '';
+  const extra = [more, expandMarks(data.footer)].filter(Boolean)
+    .map((part) => `<p>${decorate(toneNumbers(part), icons)}</p>`).join('');
   // Başlıksız kart (yalnız açıklama cümlesi) boş bir başlık şeridi taşımaz.
   const head = data.title || data.value != null ? `
     <div class="tip-head">
-      <b>${esc(data.title ?? '')}</b>
+      <b>${data.icon ? termIcon(data.icon) : ''}${esc(data.title ?? '')}</b>
       ${data.value != null ? `<span class="tip-value">${esc(String(data.value))}</span>` : ''}
     </div>` : '';
   return `${head}
-    ${data.note ? `<div class="tip-note">${data.note}</div>` : ''}
-    ${lead ? `<p class="tip-text tip-lead">${toneNumbers(lead)}</p>` : ''}
+    ${data.note ? `<div class="tip-note">${expandMarks(data.note)}</div>` : ''}
+    ${leadHtml ? `<p class="tip-text tip-lead">${leadHtml}</p>` : ''}
     ${effects ? `<div class="tip-block"><small>${esc(data.effectsLabel ?? 'Effects')}</small>${effects}</div>` : ''}
     ${rows ? `<div class="tip-block"><small>${esc(data.rowsLabel ?? 'Why')}</small>${rows}</div>` : ''}
     ${extra ? `<div class="tip-extra">${extra}</div>` : ''}`;
@@ -181,8 +266,10 @@ providers.set('text', (arg, element) => {
   const lines = String(element?.dataset.tipText ?? '')
     .split('\n').map((line) => line.trim()).filter(Boolean);
   if (!lines.length) return null;
+  // `[[anahtar]]` işareti kaçırmadan sağ çıkar (köşeli ayraç kaçırılmaz): düz metinli
+  // düğme kartı da altı çizili terim taşıyabilir.
   if (lines.length === 1) return { type: 'simple', text: esc(lines[0]) };
-  return { type: 'simple', title: lines[0], text: lines.slice(1).map(esc).join('<br>') };
+  return { type: 'simple', title: lines[0].replace(/\[\[(?:[A-Za-z_]+\|)?([^\]]*)\]\]/g, '$1'), text: lines.slice(1).map(esc).join('<br>') };
 });
 
 /**
@@ -614,7 +701,7 @@ function refresh(layer, element) {
   // eski `tip-breakdown` kalınca kart yanlış genişlikte kalıyordu.
   const type = `tip-${data.type ?? 'simple'}`;
   if (!card.classList.contains(type)) {
-    card.classList.remove('tip-simple', 'tip-breakdown', 'tip-mechanic');
+    card.classList.remove('tip-simple', 'tip-breakdown', 'tip-mechanic', 'tip-define');
     card.classList.add(type);
   }
   const r = rectOf(card);

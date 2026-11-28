@@ -436,9 +436,9 @@ function loadUnitPlates(onReady) {
 }
 
 /**
- * Harita savaş amblemleri (assets/icons/war-map, kaynak sayfa assets/incoming/harita/
- * savas-amblemleri.webp): saldırı kılıçları, savunma burcu, yürüyüş sancağı, kuşatma
- * mermisi. Yüklenmezse balon ve sancak vektör çizimine düşer.
+ * Harita savaş amblemleri (assets/icons/war-map, Blender'da pişer: scripts/art/bake_icons.py):
+ * saldırı kılıçları, savunma burcu, yürüyüş sancağı, kuşatma mermisi. Çelenksiz düz levhadır:
+ * defne çelenkli ilk set 26 px'te çamurlaşıyordu. Yüklenmezse balon ve sancak vektör çizimine düşer.
  */
 const WAR_EMBLEMS = new Map();
 let warEmblemsAsked = false;
@@ -456,15 +456,16 @@ function warEmblem(name, onReady) {
 }
 
 /**
- * İğne resminin ölçüsü (assets/icons/war-map/pin-*.webp, 256 px kare, kaynak sayfa
- * assets/incoming/harita/muharebe-ignesi.webp): madalyon oyuğunun merkezi ve yarıçapı
- * resim eninin payı olarak. Ölçüldü (dört renk aynı kalıp).
+ * İğne resminin ölçüsü (assets/icons/war-map/pin-*.webp, 256 px kare, Blender'da pişer:
+ * scripts/art/bake_icons.py): madalyon oyuğunun merkezi ve yarıçapı resim eninin payı olarak.
+ * Ölçüldü (dört renk aynı kalıp); iğne geometrisi değişirse yeniden ölç, yoksa çizilen koyu
+ * disk oyuğun dışına taşar.
  */
-const PIN_ART = { cx: 0.317, cy: 0.503, well: 0.172 };
+const PIN_ART = { cx: 0.314, cy: 0.5, well: 0.141 };
 
 /**
- * Harita işaretleri (assets/icons/map-marks, kaynak assets/incoming/harita/
- * harita-isaretleri.webp; dilim scripts/art/slice-sheets.py). Yüklenmezse eski vektör
+ * Harita işaretleri (assets/icons/map-marks, Blender'da pişer: scripts/art/bake_icons.py;
+ * kullanılmayan kale ve rozet eski sayfadan). Yüklenmezse eski vektör
  * çizimi kalır; gelince önbellek boşaltılır (uzak zoom katmanı pişmiş olabilir).
  */
 const MAP_ART = new Map();
@@ -5589,6 +5590,14 @@ export class Renderer {
     const r = 6 / zoom;
     const cx = left - 1 / zoom;
     const cy = top + height / 2;
+    // Resim rozet (map-marks/reorg, retreat; scripts/art/bake_icons.py): savaşta
+    // her saldıran sayacın yanında çıkar, tuvale yazılmış "Z" ve "«" haritanın en sık
+    // görünen kod çizimiydi. Resim yüklenene dek yazılı disk kalır.
+    const art = this.markArt(retreating ? 'retreat' : 'reorg');
+    if (art) {
+      this.drawMark(ctx, art, cx, cy, 14, zoom);
+      return;
+    }
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(8, 10, 12, 0.9)';

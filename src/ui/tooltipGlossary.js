@@ -12,6 +12,11 @@
 // Uçta değerlendirme ulusun KOPYASIYLA yapılır (yayılım), asıl ulusa dokunmaz.
 
 import { provideTooltip, tipTerm } from './tooltip.js';
+import { TERMS } from './tipTerms.js';
+import { formatPopulation } from '../game/economy.js';
+import { INFAMY_COALITION } from '../game/infamy.js';
+import { nationManpower } from '../game/recruitment.js';
+import { money } from './kit.js';
 import {
   COURSE, CROWN_MARGIN, ELECTION_WEEKS, EXHAUSTION, EXHAUSTION_LADDER, PARTIES, PARTY_IDS, WILL,
   courseView, governmentOf, legitimacyOf, powerIncome, stabilityBreakdown,
@@ -61,8 +66,13 @@ const ROUTES = {
   bills: 'bills', fund: 'fund', feeding: 'feed', output: 'output', industry: 'ic', develop: 'develop',
 };
 
-/** Kart içi vurgulu terim: `term('stability', 'stability')`. */
+/**
+ * Kart içi vurgulu terim: `term('stability', 'stability')`. Sözlükte tek cümlesi olan
+ * kavram (tipTerms.js) KISA iç kartı açar; tam döküm kavramın kendi göstergesindedir.
+ * Kart içinde tam döküm ikinci bir duvardı (Kerem 2026-11-28: "açıklama cehennemi").
+ */
 export function term(key, label = key) {
+  if (TERMS[key]?.text) return tipTerm('def', label, key);
   const route = ROUTES[key];
   return route ? tipTerm(route, label) : tipTerm('term', label, key);
 }
@@ -280,13 +290,11 @@ export function registerGlossary(game) {
         type: 'breakdown',
         title: 'Compliance',
         value: nonCore.length ? `${nonCore.length} states not core` : 'all states core',
-        text: 'How far a state answers to our rule, 0–100%. A core state gives everything; a state that is not a core '
-          + `gives ${pct(fresh(0))} at no compliance and ${pct(fresh(100))} at full — output, recruits and resources alike. `
-          + `It climbs each week, faster with ${term('stability')} and for accepted peoples, up to a ceiling: 100% for accepted peoples, `
-          + `${pct(citizenship.ceiling)} for the rest under ${citizenship.name}. Every point of ${term('unrest')} drags it down `
-          + `${CULTURE.CONTROL_DRAG} a week, and in wartime ${term('exhaustion', 'war exhaustion')} drains it where the people are not accepted. `
-          + `Below ${pct(CULTURE.ASSIMILATE_CONTROL)} nobody assimilates. `
-          + `A state becomes a core when its majority is accepted, when it is our people's homeland, or after ${years(CORE_WEEKS)} of rule.`,
+        text: `How far a state answers to our rule: a state that is not a ${term('core')} gives ${pct(fresh(0))} at none and ${pct(fresh(100))} at full. `
+          + `That share counts for output, recruits and resources alike. It climbs each week, faster with ${term('stability')}, up to `
+          + `100% for accepted peoples and ${pct(citizenship.ceiling)} for the rest under ${citizenship.name}. Every point of ${term('unrest')} drags it down `
+          + `${CULTURE.CONTROL_DRAG} a week; in wartime ${term('exhaustion', 'war exhaustion')} drains it where the people are not accepted. `
+          + `Below ${pct(CULTURE.ASSIMILATE_CONTROL)} nobody assimilates. A state becomes a core after ${years(CORE_WEEKS)} of rule at the latest.`,
         rows: nonCore.sort((a, b) => (a.econ.control ?? 0) - (b.econ.control ?? 0)).slice(0, 3)
           .map((p) => ({ label: provinceName(p.center), value: `${Math.round(p.econ.control ?? 0)}% → gives ${pct(p.econ.status)}`, tone: 'bad' })),
         rowsLabel: 'Least compliant',
@@ -445,10 +453,44 @@ export function registerGlossary(game) {
     },
   };
 
+  /**
+   * İç kartın canlı değeri: kavramın bugünkü sayısı başlığın sağında. Yalnız ulusun
+   * hazır alanları okunur; döküm kavramın kendi kartındadır.
+   */
+  const NOW = {
+    power: (n) => `${Math.round(n.power ?? 0)}`,
+    stability: (n) => pct(n.stability, 1),
+    warsupport: (n) => pct(n.warSupport),
+    infamy: (n) => `${(n.infamy ?? 0).toFixed(1)} / ${INFAMY_COALITION}`,
+    manpower: (n) => formatPopulation(nationManpower(world(), n.id)),
+    exhaustion: (n) => pct(n.politics?.exhaustion),
+    output: (n) => (n.economy?.ic ? `${n.economy.ic.output.toFixed(1)} IC` : null),
+    industry: (n) => (n.economy?.ic ? `${n.economy.ic.total.toFixed(1)} IC` : null),
+    bills: (n) => (n.economy?.bills ? `${n.economy.bills.owed.toFixed(1)} IC` : null),
+    fund: (n) => money(n.fund ?? 0, 0),
+    literacy: (n) => pct(n.economy?.literacy),
+    development: (n) => `cap ${developmentCap(n)}`,
+    research: (n) => `${researchPointsOf(n).toFixed(2)} / week`,
+  };
+
+  provideTooltip('def', (key) => {
+    const entry = TERMS[key];
+    if (!entry?.text) return null;
+    const nation = game.world?.nations[game.turns.playerNation];
+    let value = null;
+    try {
+      value = nation ? NOW[key]?.(nation) ?? null : null;
+    } catch {
+      value = null;
+    }
+    return { type: 'define', icon: key, title: entry.name, value, text: entry.text, icons: false };
+  });
+
   provideTooltip('term', (arg) => {
     const nation = game.world?.nations[game.turns.playerNation];
     const entry = GLOSSARY[arg];
-    return nation && entry ? entry(nation) : null;
+    const data = nation && entry ? entry(nation) : null;
+    return data && TERMS[arg]?.icon ? { icon: arg, ...data } : data;
   });
 
   return GLOSSARY;

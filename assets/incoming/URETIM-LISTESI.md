@@ -563,3 +563,42 @@ zemine uzaklıktan alfa; ikon dilimleyicisi parçaları ikon boyuna büyütüyor
   sağda parşömen levha (biz + komşular, ilişki çizgileri, sınır baskısı oku) ve üç kısa kart, altta
   seçili ulusun şeridi (lider, ilişki, dosyanın eylem kutuları). Uygulama `ui/diplomacyScreen.js`
   + `ui/dipSituation.js`, düzen `src/diplomacy.css` "MASA".
+
+## 29. Harita ikonları Blender'da (2026-11-28; Kerem: "arayüzdeki yapay zekalığı söküp atmamız gerekli, gerekirse ikonları 3d blenderde yap")
+
+Bu sayfa İSTEM DEĞİLDİR: ikonlar `scripts/art/bake_icons.py` ile Blender'da prosedürel modellenip
+pişer (`python scripts/art/bake_icons.py [ad...]`, Blender 5.3 başsız). ChatGPT/Codex sayfalarının
+kusuru: her ikonda ayrı ışık ve ayrı pirinç, defne çelenkli madalyonlar 26 px'te çamur, şehir
+levhasının çatıları 16 px'te leke, kuşatma zinciri çelenk gibi, iğneler parlak plastik. Yeni dil: tek
+malzeme seti (eskitilmiş pirinç, koyu emaye, iğne/ok için tek renk emaye), tek ışık (sol üst anahtar +
+sağ alt gölgesiz dolgu), dik ortografik kamera, saydam zemin, iki kat çözünürlük sonra küçültme.
+
+- `map-marks`: province (dört yüzlü baklava), capital (yıldız), city (kule + iki çatı), port (çapa),
+  encircled (sekiz halkalı açık zincir), rally (çatal sancak), reorg (çelik kum saati), retreat
+  (kehribar çift şerit; eskiden sayacın yanına tuvalle "Z" ve "«" yazılıyordu).
+- `war-map`: attack, defend, goal, shell (çelenksiz levha), pin-green/amber/red/grey (oyuk ölçüsü
+  renderer `PIN_ART`; çerçeve değişirse yeniden ölç).
+- `arrows`: betikte var ama varsayılan sette DEĞİL (adıyla istenir): düz emaye şerit fırça dokulu
+  eski şeritten daha "Paint" durdu, oklar 19. sayfadan kalır.
+- `scripts/art/slice-sheets.py` BAKED kümesi bu dosyaların üzerine eski sayfalardan yazmaz.
+- Önce/sonra: `node scripts/ui/hx.mjs --plan scripts/ui/map-icons.plan.mjs` (oyunun çizim yolundan galeri).
+
+## 31. Saat, fotoğraf gerçekliğinde (2026-11-29, tamamlandı, oyunda)
+
+Kerem Blender'da pişen döner sayaç saat için "hiç beğenmedim uyumsuz" dedi (düz, soluk sarı pirinç;
+yanındaki kriz küresi fotoğraf gerçekliğinde) ve "konseptteki gibi fotogerçekçi"yi seçti. İki Codex
+sayfası, konsept B (`ekran-goruntuleri/konsept/saat-secenekleri.png` orta şerit) `-i` referansıyla:
+- `arayuz/saat-foto-taban.webp`: tek satır levha; üç döner kart penceresi (kartlar boş, menteşe
+  çizgili), etiket yarığı, beş boş kol yuvası, boş şalter yuvası, iki boş düğme yuvası.
+- `arayuz/saat-foto-parca.webp` (3x2): kol yukarı/aşağı, şalter yukarı/aşağı, + ve − düğmesi.
+Dilim NATIVE → `assets/ui/clock3`; yerleşim (hud.css "DÖNER SAYAÇ") levha resminin 1020×201
+ölçüsünden oranlanır. Sınama `scripts/ui/clock.plan.mjs`.
+
+## 32. Dünya krizleri küresi (2026-11-28, Codex gpt-6.2-sol, tamamlandı, oyunda)
+
+- `arayuz/kriz-kure.webp` (macenta, tek satır dört UZUN sütun): ultra gerçekçi antika yer küresi,
+  pirinç meridyen halkası; sakin → için için yanan → yanan → alevler içinde. Kerem: "dünya ikonunda
+  kesik var ve aşırı realistik olacak": 2×2 ızgarada duman hücre kenarında kesiliyordu, uzun sütun
+  dumana yer bırakır. Dilim `scripts/art/crisis-globe.py` → `assets/ui/crisis/globe-0..3.webp`
+  (dört kademe aynı kutuyla kesilir, küre her resimde aynı yerde; yarı saydam duman nötr gri
+  ayrıştırılır, macenta sızıntısı mor bırakıyordu). Bağlar `src/crises.css` (`.crisis-globe`).

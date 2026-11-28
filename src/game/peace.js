@@ -8,7 +8,7 @@
 //
 // Katman notu: saf hesap. DOM'a dokunmaz, çizim bilmez.
 
-import { atWar, makePeace, nationStrength, relation, warLossesOf } from './diplomacy.js';
+import { MIN_WAR_TURNS, atWar, makePeace, nationStrength, relation, warLossesOf } from './diplomacy.js';
 import { controllerOf } from './control.js';
 import { soldiersOf } from './units.js';
 import { annexInfamy, repeatScaleOf } from './infamy.js';
@@ -474,7 +474,27 @@ export function demandLimitFor(world, a, b, score = warScore(world, a, b)) {
 }
 
 export function warScore(world, a, b) {
-  if (!atWar(world, a, b)) return 0;
+  return atWar(world, a, b) ? scoreCore(world, a, b).total : 0;
+}
+
+/**
+ * SKORUN DÖKÜMÜ (barış masası): warScore ile AYNI çekirdekten okunur — iki
+ * ayrı hesap olsaydı masadaki kırılım skorla ayrışırdı. Toplamın kayan nokta
+ * sırası eskisiyle birebir (parmak izi değişmez). Kalemler tam sayıdır ve
+ * toplamları skora eşittir (roundedParts).
+ */
+export function warScoreParts(world, a, b) {
+  if (!atWar(world, a, b)) {
+    return {
+      total: 0, held: 0, lost: 0, theirCapitalHeld: false, ourCapitalHeld: false,
+      theirLosses: 0, ourLosses: 0, edge: 0, parts: [],
+    };
+  }
+  const core = scoreCore(world, a, b);
+  return { ...core, parts: roundedParts(core.raw, core.total) };
+}
+
+function scoreCore(world, a, b) {
   let held = 0;
   let lost = 0;
   let theirTotal = 0;
@@ -496,9 +516,15 @@ export function warScore(world, a, b) {
   // Doyum noktası var (bkz. OCCUPATION_GAIN): büyük bir imparatorluğun
   // sınırında kazanılan gerçek zafer, yüzde olarak küçük diye silinmesin.
   const gain = (share) => clamp(share * OCCUPATION_GAIN, 0, 1);
-  const occupation = gain(held / Math.max(1, theirTotal)) - gain(lost / Math.max(1, ourTotal));
-  const capital = holdsCapital(world, a, b) - holdsCapital(world, b, a);
-  const attrition = attritionShareOf(world, a, b, b) - attritionShareOf(world, a, b, a);
+  const heldShare = held / Math.max(1, theirTotal);
+  const lostShare = lost / Math.max(1, ourTotal);
+  const occupation = gain(heldShare) - gain(lostShare);
+  const theirCapital = holdsCapital(world, a, b);
+  const ourCapital = holdsCapital(world, b, a);
+  const capital = theirCapital - ourCapital;
+  const theirLosses = attritionShareOf(world, a, b, b);
+  const ourLosses = attritionShareOf(world, a, b, a);
+  const attrition = theirLosses - ourLosses;
   const mine = nationStrength(world, world.nations[a]);
   const theirs = nationStrength(world, world.nations[b]);
   const edge = (mine - theirs) / Math.max(1, mine + theirs);
@@ -506,7 +532,52 @@ export function warScore(world, a, b) {
     + capital * WAR_SCORE_WEIGHTS.capital
     + attrition * WAR_SCORE_WEIGHTS.attrition
     + edge * WAR_SCORE_WEIGHTS.strength;
-  return clamp(Math.round(total * MAX_WAR_SCORE), -MAX_WAR_SCORE, MAX_WAR_SCORE);
+  return {
+    total: clamp(Math.round(total * MAX_WAR_SCORE), -MAX_WAR_SCORE, MAX_WAR_SCORE),
+    held: heldShare,
+    lost: lostShare,
+    theirCapitalHeld: theirCapital > 0,
+    ourCapitalHeld: ourCapital > 0,
+    theirLosses,
+    ourLosses,
+    edge,
+    raw: {
+      occupation: occupation * WAR_SCORE_WEIGHTS.occupation * MAX_WAR_SCORE,
+      capital: capital * WAR_SCORE_WEIGHTS.capital * MAX_WAR_SCORE,
+      attrition: attrition * WAR_SCORE_WEIGHTS.attrition * MAX_WAR_SCORE,
+      strength: edge * WAR_SCORE_WEIGHTS.strength * MAX_WAR_SCORE,
+    },
+  };
+}
+
+/**
+ * Kalemleri tam sayıya yuvarlar ve TOPLAMI SKORA EŞİTLER (en büyük kalan
+ * yöntemi): ayrı ayrı yuvarlanınca 12 + 15 + 5 = 33 yazıp skor 32 diyordu.
+ * Tavan (±100) kestiyse fark en büyük kaleme yazılır.
+ */
+function roundedParts(raw, score) {
+  const ids = Object.keys(raw);
+  const out = ids.map((id) => ({
+    id,
+    max: WAR_SCORE_WEIGHTS[id] * MAX_WAR_SCORE,
+    raw: raw[id],
+    points: Math.trunc(raw[id]),
+  }));
+  let left = score - out.reduce((sum, part) => sum + part.points, 0);
+  const step = Math.sign(left);
+  // Kalanı, kesirli kısmı yöne en yakın kalemlere birer birer dağıt.
+  const order = [...out].sort((x, y) => (
+    step * ((y.raw - y.points) - (x.raw - x.points)) || ids.indexOf(x.id) - ids.indexOf(y.id)
+  ));
+  for (let i = 0; left !== 0 && i < order.length; i++) {
+    order[i].points += step;
+    left -= step;
+  }
+  if (left !== 0) {
+    const biggest = [...out].sort((x, y) => Math.abs(y.raw) - Math.abs(x.raw))[0];
+    biggest.points += left;
+  }
+  return out;
 }
 
 /** Teklifin toplam bedeli: istenen kümeler + talepler eksi verilen kümeler. */
@@ -632,15 +703,30 @@ export function termAvailable(world, a, b, termId) {
     if (rec?.reason === 'coalition' && rec.aggressor === b) return false;
     return canVassalize(world, a, b);
   }
-  if (termId === 'LIBERATE') {
-    const target = world.nations[b];
-    return (world.provinces ?? []).some(
-      (province) => province.owner === b && province.econ
-        && province.culture !== target.culture
-        && liberationHeir(world, province, a, b) >= 0,
-    );
-  }
+  if (termId === 'LIBERATE') return liberationTargets(world, a, b, { first: true }).length > 0;
   return true;
+}
+
+/**
+ * Kurtarmanın koparacağı kümeler: `b`nin yabancı kültürlü, mirasçısı olan
+ * kümeleri — BAŞKENT HARİÇ. Başkent kümesinin kültürü ulusunkinden farklı
+ * olabiliyor (kardeş halk, mozaik; 6 tohumda dünya başına 4-8 ulus): kurtarma
+ * başkenti de koparıyor, kayıt yabancı karede kalıyordu ve sonraki barış
+ * kalan her kümeyi korumasız alıyordu. Barış devlet silmez: başkent kalır.
+ * Ekran bu listeyi önizleme olarak basar (kaç state kopacak).
+ */
+export function liberationTargets(world, a, b, { first = false } = {}) {
+  const target = world.nations[b];
+  const capital = capitalProvinceOf(world, b);
+  const out = [];
+  for (const province of world.provinces ?? []) {
+    if (province.owner !== b || !province.econ || province === capital) continue;
+    if (province.culture === target.culture) continue;
+    if (liberationHeir(world, province, a, b) < 0) continue;
+    out.push(province);
+    if (first) break;
+  }
+  return out;
 }
 
 /**
@@ -801,9 +887,36 @@ export function offerMeetsExpectation(world, receiverId, proposerId, offer) {
   return offerValueFor(world, offer) >= hope - tolerance;
 }
 
+/**
+ * Masanın açılmasına kalan hafta: savaşın ilk MIN_WAR_TURNS haftası kapalı.
+ * Kapı eskiden yalnız düğmelerdeydi (diplomasi satırı, savaş çubuğu); ülke
+ * özetindeki savaş bayrağı masayı ilk haftada açıyor ve imza geçiyordu.
+ * Artık imzanın kendisi de bakar (offerRefusal). YZ zaten bu kapıdan sonra
+ * teklif ediyordu (ai.js), sıra değişmez.
+ */
+export function talksLockedFor(world, a, b) {
+  const rec = relation(world, a, b);
+  if (!rec || !atWar(world, a, b)) return 0;
+  return Math.max(0, MIN_WAR_TURNS - ((world.turn ?? 0) - (rec.since ?? 0)));
+}
+
 /** Teklifin neden reddedildiği; kabul edilirse null. */
-export function offerRefusal(world, a, b, offer) {
+export function offerRefusal(world, a, b, offer, { consent = false } = {}) {
+  const locked = talksLockedFor(world, a, b);
+  if (locked > 0) return `Peace talks open after ${locked} more week${locked === 1 ? '' : 's'} of war.`;
   const demands = offer?.demands ?? [];
+  // RIZA: teklifi ALAN taraf (oyuncu, "Accept terms") kendi kararını verdi.
+  // Bütçe ve beklenti onun yerine karar veren kapılardı; teklif kurulduktan
+  // sonra cephe oyuncu lehine kayınca oyuncu kendi kabulünü imzalayamıyor,
+  // teklif de masadan siliniyordu. Yapısal kapılar (şart uygulanabilir mi,
+  // mutlak küme çizgisi) kalır.
+  if (consent) {
+    if (demands.length > MAX_DEMAND_PROVINCES) return 'Too many states in one treaty.';
+    for (const termId of offer?.terms ?? []) {
+      if (!termAvailable(world, a, b, termId)) return `${PEACE_TERMS[termId]?.name ?? 'That demand'} no longer applies.`;
+    }
+    return null;
+  }
   const score = Math.max(0, warScore(world, a, b));
   const limit = demandLimitFor(world, a, b, score);
   if (demands.length > limit) {
@@ -1072,8 +1185,10 @@ function applyTerms(game, a, b, terms) {
       // komşular ona şöhretsiz yerleşiyordu (ölçüldü: 20-21 küme, ilhakın
       // bedeli 191-221 şöhret) ve haritada kimsenin olmayan toprak kalıyordu.
       // Akrabası olmayan küme serbest bırakılamaz (bkz. liberationHeir).
+      // Başkent kopmaz (liberationTargets): barış devlet silmez.
+      const capital = capitalProvinceOf(world, b);
       for (const province of world.provinces ?? []) {
-        if (province.owner !== b || !province.econ) continue;
+        if (province.owner !== b || !province.econ || province === capital) continue;
         if (province.culture === loser.culture) continue;
         const { heir, fallback } = resolveLiberationHeir(world, province, a, b);
         if (heir < 0) continue;
@@ -1105,10 +1220,11 @@ function applyTerms(game, a, b, terms) {
  * Anlaşmayı uygular. `settleOccupations` yerine *yalnız anlaşılan* kareler el
  * değiştirir; geri kalan işgaller barışla birlikte kalkar.
  */
-export function signPeace(game, a, b, offer) {
+export function signPeace(game, a, b, offer, { consent = false } = {}) {
   const world = game.world;
   if (!atWar(world, a, b)) return false;
-  if (!offerAcceptable(world, a, b, offer)) return false;
+  // `consent`: alıcı (oyuncu) teklifi kendisi kabul etti, bkz. offerRefusal.
+  if (offerRefusal(world, a, b, offer, { consent }) !== null) return false;
 
   // Ayni kurbana kacinci savas? Seri yagma masada pahalilasir (salam freni).
   // Tavan x2.5: sinirsiz birakinca 14-tekrarli ciftler x7.5'e cikip kacak
@@ -1144,6 +1260,9 @@ export function signPeace(game, a, b, offer) {
   relocateCapital(world, a);
   relocateCapital(world, b);
   applyTerms(game, a, b, offer?.terms);
+  // Kurtarma da toprak koparır; başkent orada korunur (liberationTargets),
+  // bu çağrı yalnız bayat başkent kaydını bir yuvaya taşır.
+  relocateCapital(world, b);
   // ZAFER PRESTİJ GETİRİR (puan tablosu, hegemony.js): kazanan alır,
   // kaybeden verir. Beyaz barışta kimse kazanmaz. Net kazanç barış
   // kancalarına da gider (onPeace: kaybeden = net kazancı küçük olan).
@@ -1199,7 +1318,7 @@ export function signPeace(game, a, b, offer) {
       body: parts.length ? `${parts.join(' · ')}.` : 'A white peace: the borders stand as they are.',
     });
   }
-  const signed = makePeace(game, a, b, { settle: false });
+  const signed = makePeace(game, a, b, { settle: false, logged: a === player || b === player });
   // BARIŞ KANCALARI en sonda: toprak, şartlar ve iadeler yerinde, ilişki
   // artık barış. Kayıt boşken (P8'e dek) hiçbir şey çağrılmaz.
   const hooks = peaceHooks();

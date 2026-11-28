@@ -76,6 +76,7 @@ export function registerStateTooltips(game) {
       type: 'mechanic',
       title: law.name,
       text: law.options.map((option, index) => `${index === row?.current ? `${glyph('chev-right', 'ctl')} ` : ''}<b>${option.name}</b> — ${option.desc}`).join('<br>'),
+      icons: false,
       footer: `Changing a law costs ${view.lawCost} ${term('power', 'political power')} and locks it for ${LAW_LOCK} weeks.${row?.lock ? ` Locked for ${row.lock} more weeks.` : ''}`,
     };
   });
@@ -158,7 +159,7 @@ export function registerStateTooltips(game) {
       title: decision.name,
       text: decision.desc,
       rows: [
-        { label: 'Cost', value: `${decision.cost} political power` },
+        { label: 'Cost', icon: 'power', value: `${decision.cost} political power` },
         { label: 'Cooldown', value: `${decision.cooldown} weeks` },
       ],
       footer: decision.blockers.length ? decision.blockers.join(' · ') : 'Available now.',

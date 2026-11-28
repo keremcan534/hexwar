@@ -82,8 +82,63 @@ const CLOTH = {
 };
 // </cloth-atlas>
 
-/** Kıvrım ışığının üssü: küçük bayrakta kıvrım az pikselde okunmak zorunda. */
-const CLOTH_LIGHT = { wave: 2.6, banner: 2.4 };
+/**
+ * ASILI SANCAK (`style: 'hang'`, künye; Kerem 2026-11-28 konsept B: "çubuktan sarkan
+ * sancak", "çok düz, gerçekten kumaş gibi dursun"). Üst kenarı büzgülü iğnelenmiş ayrı
+ * bir simülasyon, ayrı atlas: `flag-cloth.py --hang`. Kaynak bez artı kenar payı değil
+ * yalnız bezdir (saçak yok); tuval atlas çerçevesinin kendisidir.
+ */
+// <cloth-hang-atlas> scripts/art/flag-cloth.py --hang yazar; elle değiştirme.
+const CLOTH_HANG = {
+  frames: 48, columns: 8, rows: 6,
+  cellW: 256, cellH: 200, gutter: 2,
+  width: 2064, height: 1212,
+  loopSeconds: 4.0, still: 13,
+  // Çerçevenin durağan bez koordinatındaki yeri (u, v birimi).
+  x0: 0.06437, y0: -0.02157, spanU: 0.87125, spanV: 1.02100,
+  // R, G kanallarının çözüm aralığı.
+  duMin: -0.10317, duMax: 0.11981, dvMin: -0.00404, dvMax: 0.04234,
+};
+// </cloth-hang-atlas>
+
+/**
+ * KÜNYE BAYRAĞI (`style: 'fly'`; Kerem 2026-11-29: "sol üstteki bayrak dalgalansın, asılma
+ * hali kötü, gerçek bir bayrak gibi gözüksün, dokusu blenderden ultra realistik"). Yalnız
+ * sol kenarı iğneli, rüzgârda serbest bez: `flag-cloth.py --fly` (sık ağ, az yumuşatma, yün
+ * malzemesi, gökyüzü ışığı, Cycles gürültü giderici, 400 px hücre). Kıvrım, ikincil
+ * buruşukluk ve elyaf kabarığı Blender'dan gelir; renk ulusun prosedürel bayrağından.
+ * Dokuma `assets/flag/weave.webp` (`flag-weave.py`, Cycles'ta pişmiş yün bez ayağı).
+ */
+// <cloth-fly-atlas> scripts/art/flag-cloth.py --fly yazar; elle değiştirme.
+const CLOTH_FLY = {
+  frames: 48, columns: 8, rows: 6,
+  cellW: 400, cellH: 326, gutter: 2,
+  width: 3216, height: 1968,
+  loopSeconds: 4.0, still: 21,
+  // Çerçevenin durağan bez koordinatındaki yeri (u, v birimi).
+  x0: 0.00000, y0: -0.01601, spanU: 0.96822, spanV: 1.18365,
+  // R, G kanallarının çözüm aralığı.
+  duMin: -0.00393, duMax: 0.13274, dvMin: -0.31975, dvMax: 0.03366,
+};
+// </cloth-fly-atlas>
+
+/**
+ * Kendi atlası olan stiller. Atlas ilk bayrakta yüklenir (bayrak atlası hazır olunca);
+ * yüklenemezse bir kez uyarılır ve bez düz basılır (blit).
+ */
+const EXTRA_ATLAS = {
+  hang: { A: CLOTH_HANG, file: 'cloth-hang-atlas.png', state: 'idle', tex: null, gen: -1 },
+  fly: { A: CLOTH_FLY, file: 'cloth-fly-atlas.png', state: 'idle', tex: null, gen: -1 },
+};
+
+/** Stilin atlası: künye stilleri kendi atlasını, ötekiler bayrak atlasını okur. */
+const atlasOf = (flag) => EXTRA_ATLAS[flag.style]?.A ?? CLOTH;
+
+/**
+ * Kıvrım ışığının üssü: küçük bayrakta kıvrım az pikselde okunmak zorunda. Asılı
+ * sancakta derin: kıvrımın gölge yüzü kumaşı okutur (parlama değil, karartma).
+ */
+const CLOTH_LIGHT = { wave: 2.6, banner: 2.4, hang: 2.6, fly: 2.2 };
 
 const CLOTH_VERT = `
 attribute vec2 aPos;
@@ -175,22 +230,31 @@ function clothProgram(gl) {
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = {};
-  for (const name of ['uBox', 'uCells', 'uTap', 'uMix', 'uEdge', 'uLight']) {
+  for (const name of ['uBox', 'uCells', 'uTap', 'uMix', 'uEdge', 'uLight', 'uRest', 'uDelta', 'uCell', 'uInset']) {
     u[name] = gl.getUniformLocation(program, name);
   }
   gl.uniform1i(gl.getUniformLocation(program, 'uAtlas'), 0);
   gl.uniform1i(gl.getUniformLocation(program, 'uSrc'), 1);
-  gl.uniform4f(gl.getUniformLocation(program, 'uRest'), CLOTH.x0, CLOTH.y0, CLOTH.spanU, CLOTH.spanV);
-  gl.uniform4f(gl.getUniformLocation(program, 'uDelta'),
-    CLOTH.duMin, CLOTH.dvMin, CLOTH.duMax - CLOTH.duMin, CLOTH.dvMax - CLOTH.dvMin);
-  gl.uniform2f(gl.getUniformLocation(program, 'uCell'), CLOTH.cellW / CLOTH.width, CLOTH.cellH / CLOTH.height);
-  gl.uniform2f(gl.getUniformLocation(program, 'uInset'), 0.5 / CLOTH.cellW, 0.5 / CLOTH.cellH);
+  cloth.u = u;
+  // Bağlam geri geldiyse yeni program eski tekdüzeleri bilmez.
+  cloth.uniformsFor = null;
+  useAtlasUniforms(gl, CLOTH);
   gl.disable(gl.BLEND);
   gl.disable(gl.DEPTH_TEST);
   gl.enable(gl.SCISSOR_TEST);
   gl.clearColor(0, 0, 0, 0);
-  cloth.u = u;
   return true;
+}
+
+/** Atlasın çözüm aralığı ve hücre ölçüsü: iki atlas aynı programı paylaşır. */
+function useAtlasUniforms(gl, A) {
+  if (cloth.uniformsFor === A) return;
+  const { u } = cloth;
+  gl.uniform4f(u.uRest, A.x0, A.y0, A.spanU, A.spanV);
+  gl.uniform4f(u.uDelta, A.duMin, A.dvMin, A.duMax - A.duMin, A.dvMax - A.dvMin);
+  gl.uniform2f(u.uCell, A.cellW / A.width, A.cellH / A.height);
+  gl.uniform2f(u.uInset, 0.5 / A.cellW, 0.5 / A.cellH);
+  cloth.uniformsFor = A;
 }
 
 function clothTexture(gl, unit) {
@@ -227,6 +291,41 @@ async function loadClothAtlas() {
   // Hareket kapalı bayraklar atlası beklerken şerit görünümünde basılmıştı.
   for (const flag of parked) blit(flag);
   startClock();
+}
+
+/** Künye stillerinin atlası: bayrak atlasıyla aynı kurallar (veri, önçarpımsız). */
+async function loadExtraAtlas(style, X) {
+  const url = new URL(`../../assets/flag/${X.file}`, import.meta.url);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${style} atlas ${response.status}`);
+  const bitmap = await createImageBitmap(await response.blob(), {
+    premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+  });
+  const { gl } = cloth;
+  if (!gl || gl.isContextLost()) { bitmap.close(); return; }
+  X.tex = clothTexture(gl, gl.TEXTURE0);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+  bitmap.close();
+  // Bayrak atlası TEXTURE0'da kalmalı: sıradaki bayrak karesi onu bağlar.
+  X.state = 'ready';
+  X.gen = cloth.generation;
+  for (const flag of parked) if (flag.style === style) blit(flag);
+  startClock();
+}
+
+function ensureExtra(style) {
+  const X = EXTRA_ATLAS[style];
+  // Yüklenemediyse bir daha denenmez: bez düz basılır (blit), uyarı her karede tekrarlanmaz.
+  if (X.state === 'failed') return;
+  if (X.state === 'loading' || (X.state === 'ready' && X.gen === cloth.generation)) return;
+  if (cloth.state !== 'ready' || !cloth.gl) return;
+  X.state = 'loading';
+  loadExtraAtlas(style, X).catch((err) => {
+    X.state = 'failed';
+    console.warn(`[flagWave] ${style} atlası yüklenemedi:`, err.message);
+  });
 }
 
 function clothFailed(reason) {
@@ -289,6 +388,12 @@ function releaseClothSource(flag) {
  */
 function drawClothFrame(flag, frame) {
   if (cloth.state !== 'ready' || !flagWaveDebug.useCloth) return false;
+  const X = EXTRA_ATLAS[flag.style];
+  if (X) {
+    ensureExtra(flag.style);
+    if (X.state !== 'ready' || X.gen !== cloth.generation) return false;
+  }
+  const A = atlasOf(flag);
   const { gl, canvas, u } = cloth;
   const cw = flag.canvas.width;
   const ch = flag.canvas.height;
@@ -308,27 +413,34 @@ function drawClothFrame(flag, frame) {
     bh = src.height * CLOTH.spanV;
     bx = -CLOTH.x0 * src.width;
     by = geo.oy - geo.F + CLOTH.y0 * src.height;
+  } else if (X) {
+    // Tuval atlas çerçevesinin kendisidir (mountFlag): kare tuvalin sol üstüne oturur.
+    bw = flag.src.width * A.spanU;
+    bh = flag.src.height * A.spanV;
   }
   const whole = Math.floor(frame);
-  const a = ((whole % CLOTH.frames) + CLOTH.frames) % CLOTH.frames;
-  const b = (a + 1) % CLOTH.frames;
-  const pitchX = (CLOTH.cellW + CLOTH.gutter) / CLOTH.width;
-  const pitchY = (CLOTH.cellH + CLOTH.gutter) / CLOTH.height;
+  const a = ((whole % A.frames) + A.frames) % A.frames;
+  const b = (a + 1) % A.frames;
+  const pitchX = (A.cellW + A.gutter) / A.width;
+  const pitchY = (A.cellH + A.gutter) / A.height;
 
   gl.viewport(0, canvas.height - ch, cw, ch);
   gl.scissor(0, canvas.height - ch, cw, ch);
   gl.clear(gl.COLOR_BUFFER_BIT);
   clothSource(flag);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, X ? X.tex : cloth.atlas);
+  useAtlasUniforms(gl, A);
   gl.uniform4f(u.uBox, bx / cw, by / ch, bw / cw, bh / ch);
   gl.uniform4f(u.uCells,
-    (a % CLOTH.columns) * pitchX, Math.floor(a / CLOTH.columns) * pitchY,
-    (b % CLOTH.columns) * pitchX, Math.floor(b / CLOTH.columns) * pitchY);
+    (a % A.columns) * pitchX, Math.floor(a / A.columns) * pitchY,
+    (b % A.columns) * pitchX, Math.floor(b / A.columns) * pitchY);
   gl.uniform1f(u.uMix, frame - whole);
   // Örnek yayılımı en az bir atlas tekseli: 8 bit adresin basamağı da süzülür.
-  gl.uniform2f(u.uTap, Math.max(1 / bw, 1 / CLOTH.cellW), Math.max(1 / bh, 1 / CLOTH.cellH));
+  gl.uniform2f(u.uTap, Math.max(1 / bw, 1 / A.cellW), Math.max(1 / bh, 1 / A.cellH));
   // Atlas büyütülürse örtü geçişi de büyür; kenar bir buçuk piksele sıkıştırılır.
-  gl.uniform1f(u.uEdge, Math.min(1, (0.75 * CLOTH.cellW) / bw));
-  gl.uniform1f(u.uLight, flag.style === 'banner' ? CLOTH_LIGHT.banner : CLOTH_LIGHT.wave);
+  gl.uniform1f(u.uEdge, Math.min(1, (0.75 * A.cellW) / bw));
+  gl.uniform1f(u.uLight, CLOTH_LIGHT[flag.style] ?? CLOTH_LIGHT.wave);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   flag.ctx.clearRect(0, 0, cw, ch);
@@ -361,6 +473,32 @@ function clothPhase(nation) {
  * düz sancaklar yeniden pişer.
  */
 const BUNTING = { src: new URL('../../assets/flag/bunting.webp', import.meta.url).href, scale: 0.45, alpha: 0.5 };
+
+/**
+ * DOKUMA KAROSU (künye bayrağı): Blender Cycles'ta pişmiş yün bez ayağı
+ * (`scripts/art/flag-weave.py`, gri, ortalaması 128, dikişsiz). Karo 512 px'te 32 iplik:
+ * `scale` ipliği cihaz pikselinde ~2.6 px'e indirir (dpr 1), dalgalanan bezde iplik
+ * kıvrımla birlikte kayar. Yüklenene dek bayrak dokusuz pişer, yüklenince yeniden pişer.
+ */
+const WEAVE_TILE = { src: new URL('../../assets/flag/weave.webp', import.meta.url).href, scale: 0.165, alpha: 0.26 };
+let weaveImg = null;
+let weaveReady = false;
+function weaveTile() {
+  if (weaveImg) return weaveReady ? weaveImg : null;
+  weaveImg = new Image();
+  weaveImg.onload = () => {
+    weaveReady = true;
+    for (const set of [live, parked]) {
+      for (const flag of set) {
+        if (flag.style !== 'fly') continue;
+        bake(flag);
+        releaseClothSource(flag);
+      }
+    }
+  };
+  weaveImg.src = WEAVE_TILE.src;
+  return null;
+}
 let buntingImg = null;
 let buntingReady = false;
 function bunting() {
@@ -370,7 +508,7 @@ function bunting() {
     buntingReady = true;
     for (const set of [live, parked]) {
       for (const flag of set) {
-        if (!flag.plain) continue;
+        if (!flag.plain && flag.style !== 'hang') continue;
         bake(flag);
         releaseClothSource(flag);
       }
@@ -594,7 +732,9 @@ if (typeof document !== 'undefined') {
  * üretilmez — dalgalanma yalnız bu hazır yüzeyi kaydırır.
  */
 function bake(flag) {
-  if (flag.style === 'banner') bakeBanner(flag);
+  if (flag.style === 'fly') bakeFly(flag);
+  else if (flag.style === 'hang') bakeHang(flag);
+  else if (flag.style === 'banner') bakeBanner(flag);
   else if (flag.style === 'crest') bakeCrest(flag);
   else bakeWave(flag);
   if (flag.static) blit(flag);
@@ -662,6 +802,95 @@ function bakeBanner(flag) {
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.32)';
   ctx.strokeRect(0.6 * dpr, F + 0.6 * dpr, cw - 1.2 * dpr, ch - 1.2 * dpr);
   if (!flag.plain) drawFringe(ctx, geo);
+}
+
+/**
+ * Künye bayrağı kaynağı: bayrak + Blender dokuma karosu (overlay) + kenar dikişi.
+ * Işık ve kıvrım burada YOK: Cycles'tan atlasla gelir. Sol kenarda gönder kılıfı
+ * (iki kat dikilmiş bez) ince ve koyu: bez oradan tutulduğu okunur, gönder çizilmez.
+ */
+function bakeFly(flag) {
+  const { w, h, dpr } = flag;
+  const ctx = flag.src.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, w, h);
+  drawFlag(ctx, flag.nation.flag, 0, 0, w, h, { frame: false, war: flag.war });
+  const tile = weaveTile();
+  if (tile) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = WEAVE_TILE.alpha;
+    const pattern = ctx.createPattern(tile, 'repeat');
+    pattern.setTransform(new DOMMatrix().scale(WEAVE_TILE.scale * dpr));
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+  // Kılıf: sol kenarda bir parmak eninde iki kat bez, dikiş çizgisiyle.
+  const sleeve = Math.max(2, Math.round(w * 0.035));
+  const fold = ctx.createLinearGradient(0, 0, sleeve * 1.6, 0);
+  fold.addColorStop(0, 'rgba(0, 0, 0, 0.30)');
+  fold.addColorStop(0.62, 'rgba(0, 0, 0, 0.10)');
+  fold.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = fold;
+  ctx.fillRect(0, 0, sleeve * 1.6, h);
+  ctx.globalCompositeOperation = 'source-over';
+  const stitch = Math.max(1, 0.8 * dpr);
+  ctx.lineWidth = stitch;
+  ctx.setLineDash([2.2 * dpr, 1.6 * dpr]);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.beginPath();
+  ctx.moveTo(sleeve, 0); ctx.lineTo(sleeve, h);
+  ctx.stroke();
+  // Etek dikişi (öteki üç kenar): ince, bezin kendi tonunda koyu.
+  const hem = Math.max(1.5, 1.6 * dpr);
+  ctx.beginPath();
+  ctx.moveTo(sleeve, hem); ctx.lineTo(w - hem, hem); ctx.lineTo(w - hem, h - hem); ctx.lineTo(sleeve, h - hem);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/** Asılı sancak kaynağı: bayrak, yün fotoğrafı (overlay), kenar dikişi; saçak yok. */
+function bakeHang(flag) {
+  const { w, h } = flag;
+  const ctx = flag.src.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, w, h);
+  drawFlag(ctx, flag.nation.flag, 0, 0, w, h, { frame: false, war: flag.war });
+  const photo = bunting();
+  if (photo) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = BUNTING.alpha;
+    const pattern = ctx.createPattern(photo, 'repeat');
+    pattern.setTransform(new DOMMatrix().scale(BUNTING.scale * flag.dpr));
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  } else {
+    clothOver(ctx, 0, 0, w, h, 0.35);
+  }
+  // Üstte çubuğu saran kılıf (koyu, daha kalın dikiş), öteki kenarlarda ince dikiş.
+  const sleeve = Math.max(2, Math.round(h * 0.055));
+  const shade = ctx.createLinearGradient(0, 0, 0, sleeve * 2.2);
+  shade.addColorStop(0, 'rgba(0, 0, 0, 0.34)');
+  shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, w, sleeve * 2.2);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.lineWidth = Math.max(1, flag.dpr);
+  ctx.beginPath();
+  ctx.moveTo(0, sleeve); ctx.lineTo(w, sleeve);
+  ctx.stroke();
+  ctx.strokeRect(0.6 * flag.dpr, 0.6 * flag.dpr, w - 1.2 * flag.dpr, h - 1.2 * flag.dpr);
 }
 
 /**
@@ -746,13 +975,19 @@ function bakeCrest(flag) {
 
 /** Hareketsiz durum: kaynağı olduğu gibi bas (sancak donmuş bir an çizer). */
 function blit(flag) {
-  if (!flag.fixed && drawClothFrame(flag, CLOTH.still)) {
+  if (!flag.fixed && drawClothFrame(flag, atlasOf(flag).still)) {
     // Duran bayrak bir daha çizilmez: dokusu GPU'da boşuna beklemesin.
     releaseClothSource(flag);
     return;
   }
   if (flag.style === 'banner') {
     drawBanner(flag, BANNER.stillTime);
+    return;
+  }
+  if (EXTRA_ATLAS[flag.style]) {
+    // Atlas yokken bez düz basılır: tuvalde dinlenme yerine.
+    flag.ctx.clearRect(0, 0, flag.canvas.width, flag.canvas.height);
+    flag.ctx.drawImage(flag.src, flag.geo.ox, flag.geo.oy);
     return;
   }
   flag.ctx.clearRect(0, 0, flag.w, flag.h);
@@ -839,9 +1074,11 @@ function draw(flag, time) {
     return false;
   }
   if (!shown(flag)) return false;
-  const turn = time / CLOTH.loopSeconds + flag.phase;
-  if (drawClothFrame(flag, (turn - Math.floor(turn)) * CLOTH.frames)) return true;
+  const A = atlasOf(flag);
+  const turn = time / A.loopSeconds + flag.phase;
+  if (drawClothFrame(flag, (turn - Math.floor(turn)) * A.frames)) return true;
   if (flag.style === 'banner') return drawBanner(flag, time);
+  if (EXTRA_ATLAS[flag.style]) { blit(flag); return true; }
 
   const { ctx, src, w, h, strips, amp } = flag;
   const sw = w / strips;
@@ -949,8 +1186,21 @@ export function mountFlag(host, nation, cssW, cssH, style = 'wave', { war = fals
     const clothBottom = top - F + (CLOTH.y0 + CLOTH.spanV) * (h + 2 * F);
     canvasH = Math.ceil(Math.max(top + h + F + A + D * 1.6, clothBottom) + 2 * dpr);
     canvas.style.marginTop = `${-top / dpr}px`;
+    canvas.style.marginLeft = '';
+  } else if (EXTRA_ATLAS[style]) {
+    // Bezin dinlenme yeri (u=0, v=0) kabın sol üst köşesidir; çerçeve salınım payı kadar
+    // taşar (asılı: iki yana ve yukarı; künye: yukarı ve aşağı), tuval negatif payla oturur.
+    const A = EXTRA_ATLAS[style].A;
+    const ox = -A.x0 * w;
+    const oy = -A.y0 * h;
+    geo = { ox, oy };
+    canvasW = Math.ceil(w * A.spanU);
+    canvasH = Math.ceil(h * A.spanV);
+    canvas.style.marginTop = `${-oy / dpr}px`;
+    canvas.style.marginLeft = `${-ox / dpr}px`;
   } else {
     canvas.style.marginTop = '';
+    canvas.style.marginLeft = '';
   }
   canvas.width = canvasW;
   canvas.height = canvasH;
@@ -983,7 +1233,7 @@ export function mountFlag(host, nation, cssW, cssH, style = 'wave', { war = fals
   if (!fixed) ensureCloth();
   flag = {
     canvas, ctx: canvas.getContext('2d'), src,
-    nation, w, h, strips, style, geo, war, plain,
+    nation, w, h, strips, style, geo, war, plain, dpr,
     amp: ampCss * dpr,
     static: still,
     tiny,
@@ -1049,6 +1299,7 @@ export function hydrateFlags(root, nations) {
     if (!nation) return;
     mountFlag(host, nation,
       Number(host.dataset.flagW) || 64, Number(host.dataset.flagH) || 42, host.dataset.flagStyle || 'wave',
-      { cssZoom: zooms[i] });
+      // data-flag-war: savaş sancağı (savaş odası, ui/warDetail.js).
+      { cssZoom: zooms[i], war: host.dataset.flagWar === '1' });
   });
 }

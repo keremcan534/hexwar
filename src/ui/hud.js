@@ -61,6 +61,8 @@ import { dateOfTurn } from '../game/calendar.js';
 import { WarDock } from './warDock.js';
 import { Dropdown } from './dropdown.js';
 import { localRect, onUiScale, toLocal, viewport } from './uiScale.js';
+import { globeView } from '../game/crisisView.js';
+import { GLOBE_ART } from './crisisScreen.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -266,6 +268,7 @@ export class Hud {
       openTalks: (id) => this.screens.openPeaceTalks(id),
       openDossier: (id) => this.screens.openDossier(id),
       openScreen: (name) => this.screens.open(name),
+      closeScreen: () => { if (this.screens.active) this.screens.close(); },
     });
     // Vic2 üst menüsü: her sekme kendi alanının canlı satırını taşır. Ekran
     // içindeki bazı eylemler (araştırmayı başlat, kuyruğa ekle) olay yaymaz;
@@ -605,7 +608,7 @@ export class Hud {
       this.screens.open('saves');
     };
 
-    for (const btn of document.querySelectorAll('.time-btn[data-speed]')) {
+    for (const btn of document.querySelectorAll('#turn-control [data-speed]')) {
       btn.onclick = () => { if (!this.clockLocked()) game.setSpeed(Number(btn.dataset.speed)); };
     }
     // Saat biriminin yuvarlak düğmesi Space'in aynısı: duraklatıkken oynatır.
@@ -655,8 +658,10 @@ export class Hud {
     this.trackHeaderHeight();
     // HOI4'teki ülke bayrağı gibi ulusal durum panelini açar.
     $('nation-badge').onclick = () => this.screens.toggle('nation');
+    // Dünya krizleri küresi (TASARIM §19): tıklayınca kriz ekranı, yine tıklayınca kapanır.
+    $('btn-crises').onclick = () => { this.screens.toggle('crises'); this.renderGlobe(); };
 
-    game.on('world', (world) => { this.onWorld(world); this.showWars(); });
+    game.on('world', (world) => { this.onWorld(world); this.showWars(); this.renderGlobe(); });
     game.on('select', (tile) => {
       this.showTile(tile);
       // Kültür kipinde bir halkın toprağına tıklamak onun ısı haritasını açar;
@@ -684,6 +689,7 @@ export class Hud {
       this.onTurn();
       this.showWars();
       this.refreshDataMode();
+      this.renderGlobe();
     });
     // Barıştan sonra seçili kare paneli de tazelenir: "At war / Offer peace"
     // satırı bir sonraki haftalık yenilemeye kadar ekranda kalıyordu (Astra6 B5).
@@ -694,6 +700,7 @@ export class Hud {
     });
     // Hafta içinde değişen ilişki: duraklatılmış oyunda da harita hemen yenilenir.
     game.on('diplomacy', () => {
+      this.renderGlobe();
       this.showWars();
       this.refreshDataMode();
       if (game.selected) this.showTile(game.selected);
@@ -1590,13 +1597,54 @@ export class Hud {
    * Saat birimindeki tarih: takvim yaprağında ay ve gün, yanında yıl. Tek
    * metin ("1 JAN 1900") yaprağa bölünür; tam tarih yaprağın etiketinde kalır.
    */
+  /**
+   * Dünya gerginliği küresi (TASARIM §19): dört resimden biri, açık kriz sayısı ve
+   * bizi bekleyen krizde kırmızı rozet. Resim değişmedikçe src yazılmaz (yeniden çözme yok).
+   */
+  renderGlobe() {
+    const btn = $('btn-crises');
+    const world = this.game.world;
+    if (!btn || !world) return;
+    const view = globeView(world, this.game.turns?.playerNation ?? -1);
+    btn.hidden = !view.enabled;
+    if (!view.enabled) return;
+    const img = $('crisis-globe-img');
+    const src = GLOBE_ART[view.stage.index];
+    if (img && img.getAttribute('src') !== src) img.setAttribute('src', src);
+    btn.dataset.stage = view.stage.id;
+    const badge = $('crisis-count');
+    if (badge) {
+      badge.hidden = view.open === 0;
+      badge.textContent = String(view.open);
+      badge.classList.toggle('urgent', view.urgent != null);
+    }
+    btn.classList.toggle('on', this.screens?.active === 'crises');
+    btn.dataset.tipText = [
+      `World tension ${Math.round(view.tension)} · ${view.stage.name}`,
+      view.open ? `${view.open} crisis${view.open === 1 ? '' : 'es'} open${view.mine ? `, ${view.mine} involving us` : ''}.` : 'No crisis is open.',
+      'Peoples against their states, kin across borders and the powers behind them: claims are settled at the table or by war.',
+      'Click to open the World Crises.',
+    ].join('\n');
+  }
+
   renderDate(turn, day = 0, label = gameDate(turn, day)) {
     const date = dateOfTurn(turn, day);
     const month = date.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }).toUpperCase();
     const { turnMonth, turnDay, turnValue, turnCal } = this.el;
-    if (turnMonth) turnMonth.textContent = month;
-    if (turnDay) turnDay.textContent = String(date.getUTCDate());
-    turnValue.textContent = String(date.getUTCFullYear());
+    // Döner sayaç: yalnız değeri değişen pencerenin kartı döner (hud.css "DÖNER SAYAÇ").
+    const motion = document.documentElement.dataset.motion === 'on';
+    const write = (el, text) => {
+      if (!el || el.textContent === text) return;
+      el.textContent = text;
+      if (!motion) return;
+      const win = el.parentElement;
+      win.classList.remove('flip');
+      void win.offsetWidth;
+      win.classList.add('flip');
+    };
+    write(turnMonth, month);
+    write(turnDay, String(date.getUTCDate()));
+    write(turnValue, String(date.getUTCFullYear()));
     turnCal?.setAttribute('aria-label', label);
   }
 
@@ -1633,7 +1681,7 @@ export class Hud {
    */
   /** Seçili hız düğmesi `active`; ona kadar olan çentikler `lit` (sinyal çubuğu). */
   syncSpeed(speed) {
-    for (const btn of document.querySelectorAll('.time-btn[data-speed]')) {
+    for (const btn of document.querySelectorAll('#turn-control [data-speed]')) {
       const value = Number(btn.dataset.speed);
       btn.classList.toggle('active', value === speed);
       btn.classList.toggle('lit', value > 0 && value <= speed);
@@ -2039,7 +2087,13 @@ export class Hud {
     // Düz (plain): gönder ve altın saçak yok, kumaş yün bayrak fotoğrafı (Kerem 2026-11-25:
     // "hala hafif dandiklik var, direkte durması da hoşuma gitmedi"). Kabın ölçüsü bezin
     // ölçüsüdür, CSS kırılımları belirler.
-    mountFlag(host, me, Math.round(box.width) || 120, Math.round(box.height) || 80, 'banner', { war: this.topFlagWar, plain: true });
+    // 2026-11-28 (Kerem konsept B: "çubuktan sarkan sancak"; "çok boşlukta duruyor", "çok düz,
+    // gerçekten kumaş gibi dursun"): bez üstteki pirinç çubuğa büzgülü asılır, Blender'da
+    // simüle edilmiş asılı bez atlası (flagWave 'hang'); çubuk ve kelepçeler hud.css "ASILI SANCAK".
+    // 2026-11-29 (Kerem: "dalgalansın, asılma hali kötü, gerçek bir bayrak gibi, dokusu
+    // blenderden ultra realistik"): asılı hâl kalktı; bez yalnız sol kenarından tutulup
+    // rüzgârda dalgalanır, kıvrım ve ışık Cycles'ta pişmiş atlastan (flagWave 'fly').
+    mountFlag(host, me, Math.round(box.width) || 120, Math.round(box.height) || 80, 'fly', { war: this.topFlagWar });
   }
 
   /**

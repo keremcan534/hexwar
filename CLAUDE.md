@@ -58,9 +58,12 @@ Mimari ve tasarım kararları için [README.md](README.md).
   `src/accent.css` (katman accent-fix). Yeni doku eklersen betiği yeniden koş.
 - Gösterge ikonu (üst çubuk `.tb-socket`, ekran kartı `.k-kpi-ico`) tırtıllı
   pirinç bir sikkedir: malzemesi skin.css'te, ikon ortada ve diski doldurur.
-  Saat birimi takvim yaprağı + telgraf kadranıdır; ibreyi CSS `:has()` seçili
-  hız düğmesinden döndürür, JS yalnız `.active`/`.lit` yazar (hud.js
-  `renderDate` tarihi yaprağa böler). Resmi gelmemiş teknoloji satırının
+  Saat birimi döner rakam sayacıdır (2026-11-28, Kerem konsept B): gün | ay | yıl
+  pencereleri, beş pirinç hız kolu, oynat/duraklat şalteri, +/−; parçalar fotoğraf
+  gerçekliğinde Codex resmidir (2026-11-29, Blender sürümü "uyumsuz" bulundu; URETIM-LISTESI
+  §31, `assets/ui/clock3`, yerleşim levha resminin oranından), rakamlar HTML'dir
+  (hud.js `renderDate` değişen pencereyi döndürür), JS yalnız `.active` ve kökte
+  `.is-paused` yazar (hud.css "DÖNER SAYAÇ"). Resmi gelmemiş teknoloji satırının
   teknik çizimini gösterir (glyphs.js `sketch`, art.js `FOLDER_SKETCH`).
 - Yaşayan dünya `src/render/living/`: mevsim kara malzemesinin içinde
   (`seasonGLSL.js`, iklim yükseklik dokusunun boş kanallarında, `climate.js`);
@@ -83,8 +86,11 @@ Mimari ve tasarım kararları için [README.md](README.md).
   köşe süsleri `assets/ui/crest/` (URETIM-LISTESI §24-25; yalnız üstü boş yüzen panele ve
   pencere köşesine, hiçbir denetimin üstüne binmez), komutan kartı düğme 9 dilimidir.
   İktidar partisinin rengi üst çubuğa ve başlık elmaslarına ince bir cam olarak düşer
-  (`ui/partyTint.js`, Settings → Display → Party colour). Künyedeki bayrak gönderde serbest
-  dalgalanır (flagWave `banner`); savaşta bayrak savaş biçiminde çizilir (flagPainter
+  (`ui/partyTint.js`, Settings → Display → Party colour). Künyedeki bayrak gönder ve çubuk
+  OLMADAN yalnız sol kenarından tutulup rüzgârda dalgalanır (flagWave `fly`, Kerem 2026-11-29:
+  "asılma hali kötü, dalgalansın, dokusu blenderden ultra realistik"): `flag-cloth.py --fly`
+  Blender simülasyonu + Cycles yün ışığı atlası, dokuma `flag-weave.py` (assets/flag/weave.webp);
+  hud.css "KÜNYE BAYRAĞI". Asılı sancak (`hang`) yolu ve dosyaları duruyor, bağlı değil. Savaşta bayrak savaş biçiminde çizilir (flagPainter
   `drawFlag(..., {war})`: hilal ters, simgenin ardında kılıç). Savaş ilanında inen dev sancaklar
   (`ui/warBanners.js`) Kerem'in isteğiyle bağlı DEĞİL. Hepsi yalnız görünüştür.
   Yeni arayüz resmi Codex CLI ile üretilebilir (gpt-6.2-sol, görsel üretimi açık; URETIM-LISTESI
@@ -92,6 +98,26 @@ Mimari ve tasarım kararları için [README.md](README.md).
   çıktı çubuğu kanalı ve boş durum gravürleri skin.css §15'tedir. Diplomasi ekranı bir MASADIR:
   ulus defteri, parşömen üstünde diplomatik durum levhası (`ui/dipSituation.js`, yalnız okur),
   üç kısa kart ve seçili ulusun şeridi (dosyanın eylem kutuları, `dossierActions`).
+- 2026-11-29 gece paketi (Kerem: "arayüzdeki yapay zekalığı sök, gerekirse Blender'da yap"):
+  - Açılış perdesi `ui/boot.js` + `boot.css` (katmansız, ilk karede): intro oturumda bir kez,
+    dünya kurulumu ve oyuna giriş dönem fotoğraflı yükleme ekranının arkasında, oyun hazır
+    olunca tek soluklaşma. `hx.mjs` normal açılışta `&boot=fast` ekler; açılışı sınayan planlar
+    `--no-boot` ile kendi gezinir (`scripts/ui/boot-*.plan.mjs`).
+  - İmza/mühür: `ui/signature.js signatureCeremony` (ülke seçiminden sonra, `nationPicker.enter`);
+    profil `localStorage hexwar:mark`, kayıt `world.playerMark` (simülasyon okumaz); `pressMark`
+    olay kartında ve barış imzasında basar/yazar, ses `uiSound` `stamp`/`playPen`.
+  - Savaş odası `ui/warDetail.js` (`.war-room-layer`), skor eğrisi ve muharebe listesi yalnız
+    oturum belleği (`ui/warRecord.js`). Barış masası `ui/peaceScreen.js`; skor kalemleri
+    `peace.js warScoreParts` (işgal 55, başkent 15, kayıp 18, güç 12); masa savaşın ilk
+    MIN_WAR_TURNS haftası kapalı (`talksLockedFor`), LIBERATE başkenti koparmaz.
+  - Bilgi kartı terimleri tek sözlük `ui/tipTerms.js` (`[[anahtar]]`), satır içi ikon kart başına ≤2.
+  - Blender betikleri: harita ikonları `bake_icons.py`, savaş/olay parçaları `bake_war_ui.py`,
+    üst çubuk `bake_hud_parts.py`, mühürler `bake_seals.py`. Kod efekti sayımı
+    `scripts/ui/codefx.plan.mjs` (CSS gradyan/gölge/çizgi). Harita kabartması vic3 stilinde
+    `gfxTune.ridge/gully/paper` (`scripts/ui/map-relief.plan.mjs`). Birlik üniforması askerî
+    boyadır, ulus rengi yalnız künyede (`miniatures.js UNIFORMS`).
+  - Development sekmesi yok: fon Economy'deki panelde, öncelik `nation.devPriority`
+    (`econ/investment.js DEV_PRIORITIES`, YZ 'balanced'); yeni oyunda yalnız araştırma AUTO.
 - Yazı tipleri yereldir: EB Garamond ("HW Display") + Source Sans 3 ("HW UI"),
   `assets/fonts/` (OFL), `src/fonts.css`. Tuvalde aile adı elle yazılmaz,
   `src/render/fonts.js` sabitleri kullanılır; yoksa harita eski fontta kalır.
@@ -170,6 +196,14 @@ yasaları, ceza state'i, kültür kaynaşması: sabitler `policyDefs.js`, haftal
 (döküm `policyView.js`), devir `orders.setPolicyOrder`. Ölçü `npm run
 audit:policies`; sınır tabanı `POLICY_ARMS=none`. Haftalık şöhret 0.05'in altında
 birikmez, ilişki kaydı 0.5'in altında budanır: küçük bedeli toplu yaz.
+
+**Parti programı (2026-11-28, TASARIM §20).** F1: dört parti tek yetenek ağacının dört
+bölümü. Hükûmetteki parti haftada yetki yazar, yetki o partinin bölümünde kademe alır;
+reform partisi iktidardayken çalışır (uyur, kaybolmaz), bölüm başına iki yasalaşmış düğüm
+kalıcı. Ağaç `programmeDefs.js`, kapı ve YZ `programme.js` (`adoptReform`), ekran
+`ui/programmeScreen.js`, AUTO alanı `programme`. Ölçü `npm run audit:programme`
+(zorla yönetilen ulus, tam bölüm ↔ boş) ve `-- --world 30` (160×96, kol `PROGRAMME_ARMS`).
+YZ dünyasında Sosyalist nadir yönetir (%0.6 ulus-hafta): bölümün işlediği kaldıraçla kanıtlanır.
 
 **Ekonomi = TEK ÇUBUK (2026-10-15, TASARIM §1, §5-§7).** Altın, vergi,
 borç, enflasyon, iflas, binalar ve inşaat kuyruğu YOK. State çıktısı
@@ -276,8 +310,8 @@ Dönem gazetesi (yalnız okur, simülasyon `world.press`'i okumaz): yazı işler
 `npm run audit:press [YIL] [TOHUM]` (gazeteli/gazetesiz parmak izi, manşet tekrarı);
 sayılar `scripts/audit/_tmp/press/` altına düz metin yazılır, gözle okunur.
 
-Yeni kampanyada AUTO açık başlar (`delegation.DEFAULT_AUTO_AREAS`; diplomasi
-hariç). Kayıt sürümü 28'dir (halklar doğuşta; eski kayıtlar temiz
+Yeni kampanyada yalnız araştırma AUTO başlar (`delegation.DEFAULT_AUTO_AREAS`, Kerem
+2026-11-28); denetim koşucusu oyuncuyu bütün sekmelerle yönetir (`ALL_TAB_AREAS`). Kayıt sürümü 28'dir (halklar doğuşta; eski kayıtlar temiz
 reddedilir, menü onları "devam et" diye sunmaz). Kayıtlar yuvalıdır:
 metin IndexedDB'de, küçük dizin localStorage'da (`src/game/saveStore.js`;
 kayıt 1917'de 3,7M karakter, Chrome'un localStorage tavanı ~5M). `game.save/load`
@@ -292,3 +326,14 @@ barış, doğuş, yıkılış farkını sıkıştırılmış metne yazar (yalnı
 `src/ui/replayPlayer.js` (kapanış sayfası + Chronicle), harita
 `src/render/replayMap.js`, WebM `src/ui/webmVideo.js`. Tam kampanya ölçümü:
 `node scripts/audit/replay-audit.mjs REPLAY1 full 160 96`.
+
+Dünya krizleri (2026-11-28, TASARIM §19; Kerem: "katılanlar, karşı çıkanlar ve çözümler"): halkın
+iç hareketinin (`movements.js`) başka bir devletin davası olması. Model `src/game/crises.js`
+(kıvılcım ayda bir, açılış krizin kendi zarıyla `seed-crises-turn`, taraflar, masa, hesaplaşma,
+çözümler mevcut kapılardan: `releasePeople`, `grantHomeRule`, `claimAtPeace`, `takePeople`,
+`setForcedAssimilation`, `declareWar`), sabitler `crisisDefs.js`, döküm `crisisView.js`, ekran
+`ui/crisisScreen.js` + levha `ui/crisisMap.js` + `src/crises.css`; üst çubukta `#btn-crises` küresi
+(dört Codex fotoğrafı `assets/ui/crisis/`, `scripts/art/crisis-globe.py`). Kol `CRISIS_ARMS=none`
+(ya da `world.crisisArms`) krizleri kapatır, parmak izi krizlerden öncekiyle aynı kalır. Vahşet
+soyuttur: toptan yok etme yok, "kimliğin silinmesi" zorla asimilasyondur. Ölçü `npm run audit:crises`
+(160×96, 2 tohum × 30 yıl, açık/none eşli) ve `--roundtrip` (krizli dünyada kayıt + determinizm).

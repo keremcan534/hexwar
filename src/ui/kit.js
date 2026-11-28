@@ -11,6 +11,51 @@
 //
 // Katman notu: yalnız HTML dizgisi üretir; oyun durumu okumaz.
 
+import { diplomacyArt, eventArt } from './icons/art.js';
+
+/**
+ * Panel başlığının madalyonu, başlıktan (Kerem 2026-11-28: "ikonların öne çıktığı daha
+ * düzenli arayüz"). Ekran ekran `icon` yazmak yerine tek sözlük: aynı kavram her ekranda
+ * aynı madalyonu taşır. Başlık burada yoksa ikon yok; panel kendi `icon`'unu verirse o geçer.
+ */
+const TITLE_ART = {
+  Output: () => realArt('output', 'sm'),
+  "This week's output": () => realArt('output', 'sm'),
+  Bills: () => realArt('bills', 'sm'),
+  'Development fund': () => realArt('development_fund', 'sm'),
+  'State focus': () => realArt('development_fund', 'sm'),
+  States: () => realArt('invested', 'sm'),
+  'Economic laws': () => realArt('industry', 'sm'),
+  'Production lines': () => realArt('industry', 'sm'),
+  'Army and people': () => realArt('army_draws', 'sm'),
+  Resources: () => realArt('exports', 'sm'),
+  'Trade law': () => realArt('exports', 'sm'),
+  Embargoes: () => diplomacyArt('embargo', 'sm'),
+  Growth: () => realArt('population', 'sm'),
+  Education: () => realArt('literacy', 'sm'),
+  Peoples: () => realArt('peoples', 'sm'),
+  Citizenship: () => realArt('full_citizens', 'sm'),
+  'National movements': () => realArt('unrest', 'sm'),
+  'Restless states': () => realArt('unrest', 'sm'),
+  'Fusion of peoples': () => realArt('peoples', 'sm'),
+  'Penal states': () => eventArt('martial_law', 'sm'),
+  'Occupied land': () => eventArt('collapse', 'sm'),
+  Parties: () => realArt('power', 'sm'),
+  Laws: () => realArt('stability', 'sm'),
+  Decisions: () => realArt('power', 'sm'),
+  Advisors: () => realArt('officers', 'sm'),
+  'National agenda': () => realArt('researching', 'sm'),
+  'War exhaustion': () => realArt('exhaustion', 'sm'),
+  Nations: () => realArt('allies', 'sm'),
+  Requests: () => diplomacyArt('pact', 'sm'),
+  'Peace offers': () => diplomacyArt('peace', 'sm'),
+  'Our wars': () => realArt('war_support', 'sm'),
+  'World wars': () => realArt('war_support', 'sm'),
+  Commitments: () => diplomacyArt('alliance', 'sm'),
+  Vassals: () => diplomacyArt('vassal', 'sm'),
+  'Great powers': () => realArt('stability', 'sm'),
+};
+
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -108,7 +153,7 @@ export function autoPill(area, { on, last = null, key = '' } = {}) {
  */
 export function panel(title, body, { sub = '', right = '', cls = '', tip = null, arg = '', icon = '' } = {}) {
   return `<section class="k-panel ${cls}">
-    <header class="k-head"${tipAttr(tip, arg)}><h3>${icon}${esc(title)}</h3>${sub ? `<small>${sub}</small>` : ''}${right ? `<span class="k-head-r">${right}</span>` : ''}</header>
+    <header class="k-head"${tipAttr(tip, arg)}><h3>${icon || (TITLE_ART[title]?.() ?? '')}${esc(title)}</h3>${sub ? `<small>${sub}</small>` : ''}${right ? `<span class="k-head-r">${right}</span>` : ''}</header>
     <div class="k-body">${body}</div>
   </section>`;
 }

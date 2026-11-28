@@ -7,6 +7,7 @@
 // Eski GOTO emri kaldırıldı: uzak hedefe yürümek artık emir değil, ordunun
 // normal hâli. Yolu `movement.js` haftalık olarak ilerletir.
 
+import { DEV_PRIORITIES } from './econ/investment.js';
 import { runUnitAI } from './ai.js';
 import { clearDirective } from './movement.js';
 import { isMoving } from './units.js';
@@ -170,6 +171,13 @@ export function executeOrders(game, nationId, rng) {
  */
 export function developmentOrder(nation) {
   return isDelegated(nation, 'development') ? ORDER.AUTO : ORDER.HOLD;
+}
+
+/** Kalkınma önceliği: fonun hangi state'e önce gideceği (econ/investment.js DEV_PRIORITIES). */
+export function setDevPriority(nation, priority) {
+  if (!nation || !DEV_PRIORITIES.includes(priority)) return false;
+  nation.devPriority = priority;
+  return true;
 }
 
 export function setDevelopmentOrder(game, nation, mode) {

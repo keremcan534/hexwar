@@ -151,11 +151,20 @@ export class NationPicker {
   }
 
   confirm() {
-    if (this.candidate == null) return;
-    if (this.candidate !== this.game.turns.playerNation) this.game.setPlayerNation(this.candidate);
-    this.close();
-    // Kart artik secili ulkeyi anlatir; rehber karti da yeni ulkeye gore konussun.
-    this.game.emit('select', null);
+    if (this.candidate == null || this.entering) return;
+    const commit = () => {
+      if (this.candidate !== this.game.turns.playerNation) this.game.setPlayerNation(this.candidate);
+      this.close();
+      // Kart artik secili ulkeyi anlatir; rehber karti da yeni ulkeye gore konussun.
+      this.game.emit('select', null);
+    };
+    // Oyuna giriş perdesi (main.js → ui/boot.js enterGame): imza töreni, yükleme ekranı,
+    // ısıtma. Perde yoksa (eski akış) seçim hemen işlenir.
+    if (!this.enter) { commit(); return; }
+    this.entering = true;
+    Promise.resolve(this.enter(commit, this.game.world.nations[this.candidate]))
+      .catch(() => { if (this.open_) commit(); })
+      .finally(() => { this.entering = false; });
   }
 
   /**

@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-FOLDERS = ['assets/icons/tabs-flat', 'assets/tech-flat']
+FOLDERS = ['assets/icons/tabs-flat', 'assets/tech-flat', 'assets/programme']
 RAW = os.path.join(ROOT, 'assets', 'incoming', 'dilim-ham')
 
 # Sekme madalyonlarının emayesi her ekranda ayrı renk (Kerem 2026-11-20: "her bir ikon ayırt
@@ -24,7 +24,34 @@ TAB_ENAMEL = {
     'military': 15, 'industry': 45, 'population': 75, 'construction': 105, 'budget': 135,
     'trade': 165, 'policies': 195, 'technology': 225, 'diplomacy': 255, 'politics': 285,
     'cultures': 315, 'chronicle': 345, 'navy': 240,
+    # F1 parti programı (2026-11-28): kalkan Development sekmesinin tonunu devralır.
+    'programme': 105,
 }
+
+# Parti programının emayesi bölümün partisidir (src/game/programmeDefs.js; bölüm başlığı aynı
+# rengi taşır). Milliyetçi ve sosyalist ikisi de kırmızı partidir: biri bordo (mora kayık),
+# öteki tuğla turuncusu, yoksa yan yana iki bölüm aynı okunur. Liberal sarısı ortak açıklıkta
+# pirinç silüetle hardala karışıyordu (okunmuyordu): koyu toprak tonuna indi. Yetki sandığı
+# lacivert kalır. Değer: ton ya da (ton, açıklık, doygunluk).
+PROGRAMME_ENAMEL = {'conservative': 255, 'liberal': (70, 0.26, 0.05), 'nationalist': 0, 'socialist': 38}
+
+
+def programme_party_of():
+    """Düğüm kimliği → parti, ağacın kendisinden (tek kaynak: programmeDefs.js)."""
+    import re
+    text = open(os.path.join(ROOT, 'src', 'game', 'programmeDefs.js'), encoding='utf-8').read()
+    out = {}
+    party = None
+    for line in text.splitlines():
+        m = re.match(r'^  (conservative|liberal|nationalist|socialist): \{', line)
+        if m:
+            party = m.group(1)
+            out['sec_' + party] = party
+            continue
+        m = re.search(r"\{ id: '([a-z_]+)', name:", line)
+        if m and party:
+            out[m.group(1)] = party
+    return out
 ENAMEL_L, ENAMEL_C = 0.36, 0.085
 
 LIGHT = np.array([-0.55, -0.65, 0.52])
@@ -53,7 +80,7 @@ def oklch_rgb(L, C, h):
     return np.where(lin <= 0.0031308, 12.92 * lin, 1.055 * lin ** (1 / 2.4) - 0.055)
 
 
-def emboss(img, hue=None):
+def emboss(img, hue=None, enamel=None):
     arr = np.asarray(img.convert('RGBA')).astype(np.float64) / 255
     rgb, alpha = arr[..., :3], arr[..., 3]
     h, w = alpha.shape
@@ -99,7 +126,7 @@ def emboss(img, hue=None):
         lum = rgb @ np.array([0.2126, 0.7152, 0.0722])
         ref = np.median(lum[(alpha > 0.5) & (brass < 0.2)]) if np.any((alpha > 0.5) & (brass < 0.2)) else 0.05
         shade = np.clip(lum / max(ref, 1e-3), 0.6, 1.5)[..., None]
-        base = np.clip(oklch_rgb(ENAMEL_L, ENAMEL_C, hue)[None, None, :] * shade, 0, 1)
+        base = np.clip(oklch_rgb(*(enamel or (ENAMEL_L, ENAMEL_C)), hue)[None, None, :] * shade, 0, 1)
     enamel = np.clip(base * (vign * drop)[..., None] + gloss[..., None] * np.array([0.9, 0.92, 0.95]), 0, 1)
     out = enamel * (1 - brass[..., None]) + metal * brass[..., None]
     res = np.concatenate([out, alpha[..., None]], -1)
@@ -107,7 +134,13 @@ def emboss(img, hue=None):
 
 
 def main():
+    import sys
+    only = sys.argv[1:]
+    parties = programme_party_of()
     for folder in FOLDERS:
+        if only and not any(o in folder for o in only):
+            continue
+        os.makedirs(os.path.join(ROOT, folder), exist_ok=True)
         src = os.path.join(ROOT, folder)
         raw = os.path.join(RAW, os.path.basename(folder))
         if not os.path.isdir(raw):
@@ -115,7 +148,13 @@ def main():
         for name in sorted(os.listdir(raw)):
             if name.endswith('.webp'):
                 hue = TAB_ENAMEL.get(name[:-5]) if folder.endswith('tabs-flat') else None
-                emboss(Image.open(os.path.join(raw, name)), hue).save(os.path.join(src, name), 'WEBP', quality=94, method=6)
+                if folder.endswith('programme'):
+                    party = parties.get(name[:-5])
+                    hue = PROGRAMME_ENAMEL[party] if party else TAB_ENAMEL['programme'] if name.startswith('tab_') else None
+                enamel = None
+                if isinstance(hue, tuple):
+                    hue, enamel = hue[0], hue[1:]
+                emboss(Image.open(os.path.join(raw, name)), hue, enamel).save(os.path.join(src, name), 'WEBP', quality=94, method=6)
         print(folder, len(os.listdir(raw)))
 
 

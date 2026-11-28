@@ -1,0 +1,201 @@
+/* OLAY KARTI (ui/eventCard.js) — 2026-11-28: gazete sayfası. Üstte olay türünün dönem
+   fotoğrafı (assets/ui/event/, Codex), altında parşömen üstünde mürekkep: dateline,
+   manşet, ilk harfi büyük metin, daktilo tuşlu seçenekler ve etkileri madalyonlu
+   çipler. Mühür, tuş ve levha Blender'da pişmiştir (scripts/art/bake_war_ui.py).
+   Kâğıt açılarak gelir, mühür basılır; seçilen seçeneğe ikinci mühür iner.
+   Parşömen yazısı temada çevrilmez (theme.js KEEP_SEL: .ev-paper). Mürekkep renkleri
+   !important'tır: temanın çevirdiği eski .event-card kurallarının kopyaları daha üst
+   katmanda durur ve koyu mürekkebi fildişine çekiyordu (kâğıtta okunmaz). */
+
+.event-card.ev.evx {
+  width: min(680px, calc(92vw / var(--ui)));
+  max-height: calc(100vh / var(--ui) - 40px);
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-image: var(--sk-cerceve-kucuk);
+  background: #1a160f;
+  box-shadow: 0 34px 90px rgba(0, 0, 0, 0.72);
+  transform-origin: 50% 0;
+  animation: ev-unfold 0.55s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+/* Kartal arması yerine mühür taşır (aşağıda); eski süs bu kartta yok. */
+.event-card.ev.evx::before { display: none; }
+@keyframes ev-unfold {
+  0% { opacity: 0; transform: perspective(1400px) rotateX(-58deg) translateY(-26px); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Fotoğraf banyodan çıkar gibi: önce açık ve soluk, sonra kendi tonu. */
+.ev-photo {
+  height: 232px;
+  background-position: center 38%;
+  background-size: cover;
+  box-shadow: inset 0 -26px 30px -14px rgba(20, 16, 10, 0.85), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+  filter: sepia(0.2) contrast(1.04);
+  animation: ev-develop 1.1s ease-out 0.15s both;
+}
+@keyframes ev-develop {
+  from { filter: sepia(0.55) brightness(1.9) contrast(0.55); }
+  to { filter: sepia(0.2) contrast(1.04); }
+}
+
+.ev-seal {
+  position: absolute;
+  left: 50%;
+  top: 232px;
+  z-index: 3;
+  width: 86px;
+  height: 86px;
+  margin: -50px 0 0 -43px;
+  filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+  animation: ev-seal 0.42s cubic-bezier(0.3, 1.4, 0.5, 1) 0.42s both;
+}
+@keyframes ev-seal {
+  0% { opacity: 0; transform: scale(1.9) rotate(-28deg); }
+  70% { opacity: 1; transform: scale(0.94) rotate(-9deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-10deg); }
+}
+
+.ev-paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 34px 30px 18px;
+  background: #d8c69c url("../../assets/ui/paper/parsomen.webp") center / cover;
+  box-shadow: inset 0 8px 14px -8px rgba(40, 24, 8, 0.6), inset 0 0 40px rgba(60, 38, 12, 0.28);
+  color: #2a1d0e;
+}
+.ev-paper .ev-dateline {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  color: #5a4224 !important;
+  font: 600 12px var(--font-display);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.ev-paper .ev-dateline i { height: 0; border-top: 1px solid rgba(70, 50, 24, 0.55); border-bottom: 1px solid rgba(70, 50, 24, 0.3); padding-top: 2px; }
+/* Manşet: matbaa harfi, ince çift çizginin altında; mürekkep kâğıda biraz yayılır. */
+.ev-paper .ev-title {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 3px double rgba(60, 42, 20, 0.6);
+  color: #1e1408 !important;
+  font: 600 38px/1.02 var(--font-display);
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-shadow: 0 0 1px rgba(30, 20, 8, 0.45) !important;
+}
+.event-card.evx .ev-paper .ev-title::after { display: none; }
+.ev-paper .ev-text {
+  margin: 2px 0 4px;
+  color: #33240f !important;
+  font: 400 16.5px/1.5 var(--font-display);
+  hyphens: auto;
+  text-align: justify;
+}
+.ev-paper .ev-text::first-letter {
+  float: left;
+  margin: 4px 8px 0 0;
+  color: #5c160c !important;
+  font: 600 50px/0.8 var(--font-display);
+}
+
+.ev-paper .ev-options { display: flex; flex-direction: column; gap: 8px; }
+.ev-paper .ev-opt {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 9px 14px 9px 10px;
+  border: 0;
+  border-image: var(--sk-dugme);
+  border-radius: 0;
+  background: none;
+  color: var(--sk-text, #ece3cd);
+  font: inherit;
+  text-align: left;
+  cursor: var(--cur-pointer);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.ev-paper .ev-opt:hover:not([disabled]) { border-image: var(--sk-dugme-ustunde); transform: translateY(-1px); }
+.ev-paper .ev-opt:active:not([disabled]) { border-image: var(--sk-dugme-basili); transform: translateY(1px); }
+.ev-paper .ev-opt[disabled] { filter: grayscale(0.7) brightness(0.75); cursor: var(--cur-no); }
+/* Daktilo tuşu: krom halka, siyah cam, harf beyaz. */
+.ev-paper .ev-key {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: url("../../assets/ui/event/key_cap.webp") center / contain no-repeat;
+  color: #f3eee2;
+  font: 600 17px var(--font-display);
+  font-style: normal;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.6));
+  transition: transform 0.1s ease;
+}
+.ev-paper .ev-opt:hover:not([disabled]) .ev-key { transform: translateY(1px); }
+.ev-paper .ev-opt-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ev-paper .ev-opt b { color: #f2e6c6; font: 600 16px var(--font-display); letter-spacing: 0.02em; }
+.ev-paper .ev-fxs { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.ev-paper .ev-fx {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px 1px 3px;
+  border: 1px solid rgba(186, 160, 100, 0.22);
+  background: rgba(0, 0, 0, 0.28);
+  color: #cfc6ae;
+  font: 500 12.5px var(--font-ui);
+}
+.ev-paper .ev-fx .art { width: 18px; height: 18px; }
+.ev-paper .ev-fx .art img { width: 100%; height: 100%; }
+.ev-paper .ev-fx.good { border-color: rgba(120, 176, 104, 0.5); color: #a9dc96; }
+.ev-paper .ev-fx.bad { border-color: rgba(214, 110, 88, 0.5); color: #f3a08c; }
+.ev-paper .ev-fx.flat { padding-left: 8px; font-style: italic; }
+
+/* Seçim: oyuncunun işareti basılır (ui/signature.js pressMark; balmumu seçeneğin sağına,
+   imza ve mürekkep kâğıdın sağ altına), sonra kâğıt katlanıp kapanır. */
+.ev-paper .ev-opt.is-chosen { border-image: var(--sk-dugme-secili); }
+.ev-paper .ev-opt.is-chosen .ev-key { transform: translateY(2px); filter: brightness(1.2) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+.ev-paper .ev-opt .sig-press { z-index: 3; }
+.event-card-layer:is(.is-choosing, .is-deciding) .ev-opt:not(.is-chosen) { opacity: 0.45; transition: opacity 0.2s ease; }
+.event-card-layer:is(.is-choosing, .is-deciding) .ev-later { visibility: hidden; }
+.event-card-layer.is-deciding .event-card.ev.evx { animation: ev-fold 0.32s ease-in 0.22s both; }
+@keyframes ev-fold {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: perspective(1400px) rotateX(48deg) translateY(30px) scale(0.97); }
+}
+
+.ev-paper .ev-later {
+  align-self: center;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #5a4224 !important;
+  font: 600 12.5px var(--font-ui);
+  text-decoration: underline rgba(90, 66, 36, 0.4);
+  text-underline-offset: 3px;
+  cursor: var(--cur-pointer);
+}
+.ev-paper .ev-later small { color: #6e5534 !important; font-size: 11.5px; font-weight: 400; text-decoration: none; }
+.ev-paper .ev-later:hover { color: #2a1d0e !important; }
+
+/* Savaş olayı: koyu mum, manşet ve ilk harf kızıl. */
+.evx.is-war .ev-paper .ev-title { color: #3a0f08 !important; }
+
+@media (max-height: 820px) {
+  .ev-photo { height: 176px; }
+  .ev-seal { top: 176px; width: 72px; height: 72px; margin: -42px 0 0 -36px; }
+  .ev-paper { gap: 7px; padding-top: 28px; }
+  .ev-paper .ev-title { font-size: 32px; }
+  .ev-paper .ev-text { font-size: 15px; line-height: 1.42; }
+}
+/* Hareket ayarı oyunun kendisidir (mainMenu.uiMotion), sistemin "azalt" bayrağı değil. */
+:root[data-motion="off"] :is(.event-card.ev.evx, .ev-photo, .ev-seal) { animation: none; }

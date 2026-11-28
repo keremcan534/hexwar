@@ -104,7 +104,7 @@
     .pl-pb.on, .ap-btn.primary, .ap-btn.on, .ap-btn.go, .tool-btn.active,
     .md-stance.on, .np-play, #settings .primary, #settings .action.on):not(:disabled)),
 :root[data-ui-theme="light"] :where(:is(.k-btn.on, .k-seg-b.on, .pl-pb.on, .md-stance.on, #settings .action.on):disabled),
-:root[data-ui-theme="light"] :where(.tq .tech-axis-track > .tech-now-label, .discovery-first),
+:root[data-ui-theme="light"] :where(.tq .tech-axis-track > .tech-now-label),
 :root[data-ui-theme="light"] :where(.tq .tech-node.is-done > :is(b, .tech-node-eff, small)) {
   color: #f6efe2;
   text-shadow: 0 1px 0 rgba(36, 22, 6, 0.55);

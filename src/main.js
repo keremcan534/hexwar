@@ -2,6 +2,8 @@
 
 // İlk modül: arayüz ölçeği (--ui) HUD kurulup ölçmeden önce yazılsın.
 import './ui/uiScale.js';
+// Açılış perdesi index.html'den önce koşmuş olur (ayrı modül); burada aynı örnek yönetilir.
+import { BOOT_PHOTO, boot, decoded, enterGame, frames, warmFor } from './ui/boot.js';
 import { Game } from './game/game.js';
 import { Hud } from './ui/hud.js';
 import { mountTooltips } from './ui/tooltip.js';
@@ -22,7 +24,6 @@ import { EventCards } from './ui/eventCard.js';
 import { Newspaper } from './ui/newspaper.js';
 import { Ambience } from './ui/ambience.js';
 import { UiSound } from './ui/uiSound.js';
-import { DiscoveryCard } from './ui/discoveryCard.js';
 import { KpiMotion } from './ui/kpiMotion.js';
 import { Minimap } from './ui/minimap.js';
 import { SettingsPanel } from './ui/settingsPanel.js';
@@ -103,16 +104,23 @@ const seed = params.get('seed');
 // değerlendirildiği anda okur ve üst düzey await onu beklemez.
 window.game = game;
 let resumable = false;
+// Dünya kurulumu senkron ve uzun (soğukta saniyeler): perdedeki yazı ve gösterge önce
+// boyansın diye iki kare verilir; üretimin sırası ve zarı aynıdır.
+boot.step('Charting the coastlines…', 0.45, 5000);
+await frames(2);
 if (seed) game.newWorld(seed);
 else {
   resumable = (await game.load()).ok;
   if (!resumable) game.newWorld();
 }
+boot.step('Founding the nations…', 0.75);
 
 // Ülke seçimi: yeni dünya kurulunca perde kalkar, oyuncu ülkesini haritadan
 // ya da listeden seçer (bkz. ui/nationPicker.js). Kayıttan dönüşte açılmaz.
 const picker = new NationPicker(game);
 hud.bindPicker(picker);
+// "Play": imza töreni, perde, seçimin işlenmesi, ısıtma; oyun ekranı hazır olunca açılır.
+picker.enter = (commit, nation) => enterGame(game, commit, nation);
 
 // Paylaşılan tohum linki doğrudan haritayı açar; menü perdesi araya girmez.
 const menu = new MainMenu(game, {
@@ -120,10 +128,18 @@ const menu = new MainMenu(game, {
   onWorldBuilt: () => picker.open(),
   onOpen: () => picker.close(),
 });
-picker.onBack = () => menu.returnFromPicker();
+picker.onBack = () => boot.transition(() => menu.returnFromPicker(), { photo: BOOT_PHOTO.menu });
 if (!seed) menu.open();
 else picker.open();
 hud.bindMenu(menu);
+// İlk perde: menü (ya da paylaşılan tohumda seçim) hazır olunca kalkar. Menünün kendi
+// fotoğrafı haritayı örter, ısıtma onun arkasında sürer; seçim ekranı haritayı
+// gösterir, onda ısıtma beklenir. Menünün giriş sahnesi perde kalkarken baştan oynar.
+boot.reveal(seed
+  ? [warmFor(game), frames(3)]
+  : [decoded(document.getElementById('menu-art')), frames(3)], {
+  after: () => { if (!seed) menu.replayEntrance?.(); },
+});
 // Oyun müziği: savaşta, barışta ve kazanılan barışta ayrı kayıt (bkz.
 // ui/soundtrack.js). Menü açıkken susar, menü müziği çalar.
 game.music = new Soundtrack(game, menu);
@@ -142,8 +158,8 @@ game.uiSound = new UiSound();
 // Konsoldan sınama için oyuna bağlı: game.theme.set('light').
 mountThemeSettings();
 game.theme = { set: setTheme, get: currentTheme, setAccent, accent: currentAccent };
-// Keşif kartı: oyuncunun araştırması bitince resimli kart (ui/discoveryCard.js).
-new DiscoveryCard(game, { screens: hud.screens, sound: game.uiSound });
+// Keşif kartı (araştırma bitince ekranın üstünde resimli kart) 2026-11-29'da kalktı
+// (Kerem: "discover olunca çıkan ekran çok kötü, kaldırabiliriz"): bitiş kayıt satırında kalır.
 // Gösterge kartlarında yanan meşale ve kıvılcım (bkz. ui/kpiMotion.js).
 new KpiMotion();
 new Minimap(game);

@@ -4,6 +4,14 @@
 #   ... -- --preview            küçük önizleme, assets/ ve kaynak koda dokunmaz
 #   ... -- --resim              simülasyon önbelleğini yok say
 #   ... -- wind=500 bending=2   SIM ayarını tek koşuluk değiştir
+#   ... -- --hang               ASILI SANCAK: üst kenarı pirinç çubuğa büzgülü iğnelenmiş
+#                               bez (künye, Kerem 2026-11-28 konsept B); çıktı
+#                               assets/flag/cloth-hang-atlas.png + <cloth-hang-atlas> bloğu
+#   ... -- --fly                KÜNYE BAYRAĞI (Kerem 2026-11-29: "dalgalansın, asılma hali
+#                               kötü, gerçek bir bayrak gibi, blenderden ultra realistik"):
+#                               yalnız sol kenarı iğneli, rüzgârda serbest bez; sık ağ, az
+#                               yumuşatma, yün malzemesi (sheen, ince kabarık), gökyüzü ışığı,
+#                               büyük hücre; çıktı assets/flag/cloth-fly-atlas.png + <cloth-fly-atlas>
 #
 # Neden video değil: bayraklar ulus başına prosedürel üretilir (world/flags.js),
 # ulus başına kare seti pişirilemez. Atlas bezin GÖRÜNTÜSÜNÜ değil, her pikselin
@@ -27,7 +35,12 @@ import numpy as np
 from mathutils import Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-OUT_PNG = os.path.join(ROOT, 'assets', 'flag', 'cloth-atlas.png')
+HANG = '--hang' in sys.argv
+FLY = '--fly' in sys.argv and not HANG
+KIND = 'cloth-hang-atlas' if HANG else 'cloth-fly-atlas' if FLY else 'cloth-atlas'
+OUT_PNG = os.path.join(ROOT, 'assets', 'flag', f'{KIND}.png')
+BLOCK_TAG = KIND
+BLOCK_CONST = 'CLOTH_HANG' if HANG else 'CLOTH_FLY' if FLY else 'CLOTH'
 RUNTIME_JS = os.path.join(ROOT, 'src', 'render', 'flagWave.js')
 CACHE = os.path.join(tempfile.gettempdir(), 'hexwar-flag-cloth')
 
@@ -52,6 +65,32 @@ ATLAS = {
 CLOTH_W = 3.0
 CLOTH_H = 2.0
 SIM_FPS = 24
+
+# Asılı sancak: tam yerçekimi, hafif önden esinti; bez ağır yün (kütle, eğilme).
+# Rüzgâr bezi geriye şişirir, girdap kıvrımları aşağı doğru yürütür; çubuktaki
+# büzgü dikey kıvrımları doğurur (düz iğnelenmiş bez kıvrımsız bir perde olurdu).
+if HANG:
+    SIM.update({
+        'mass': 0.03, 'tension': 18.0, 'compression': 3.0, 'shear': 5.0, 'bending': 0.9,
+        'air': 1.4, 'gravity': 1.0,
+        'wind': 95.0, 'gust': 0.7, 'yaw': 24.0,
+        'turb': 320.0, 'turb_size': 0.75, 'turb_speed': 1.8, 'swing': 30.0,
+    })
+    PLEATS = 4          # çubuktaki büzgü sayısı
+    GATHER = 0.84       # büzgülü genişlik / düz genişlik
+    PLEAT_DEPTH = 0.13
+
+# Künye bayrağı: vitrin bayrağının hareketi, ama sık ağ ve ağır yün. İnce kıvrımlar
+# korunur (az yumuşatma): "gerçek bayrak" okutan şey ikincil buruşukluktur, yalnız iki
+# büyük dalga lastik levha gibi duruyordu. Hücre büyük: künyede bez ~170 css px, 2x dpr.
+if FLY:
+    # Kütle KÖŞE BAŞINADIR: ağ sıklaşınca toplam kütle aynı kalsın diye köşe kütlesi
+    # köşe sayısıyla bölünür (ilk denemede 96×64 ağ 2.2 kat ağır kaldı, uç yere sarktı).
+    SIM.update({
+        'cols': 88, 'rows': 58, 'quality': 14,
+        'mass': 0.012 * (79 * 53) / (89 * 59) * 1.1,
+    })
+    ATLAS.update({'cell_w': 400, 'samples': 160, 'smooth': 4})
 
 
 def parse_args():
@@ -95,14 +134,22 @@ def build_cloth(scene):
     us, vs, faces = grid_arrays()
     # Kusursuz düz levha rüzgârı simetrik yarar ve kıvrım geç doğar.
     ys = 0.012 * np.sin(us * 9.0 + vs * 4.0)
-    verts = np.column_stack((us * CLOTH_W, ys, (0.5 - vs) * CLOTH_H))
+    xs = us * CLOTH_W
+    if HANG:
+        # Büzgü bezin DİNLENME biçimidir: kıvrımlar sönmez, rüzgâr onları salındırır.
+        xs = ((1 - GATHER) / 2 + GATHER * us) * CLOTH_W
+        ys = ys + PLEAT_DEPTH * np.sin(us * math.pi * 2 * PLEATS) * (1 - 0.3 * vs)
+    verts = np.column_stack((xs, ys, (0.5 - vs) * CLOTH_H))
     mesh = bpy.data.meshes.new('bez')
     mesh.from_pydata(verts.tolist(), [], faces)
     mesh.update()
     ob = bpy.data.objects.new('bez', mesh)
     scene.collection.objects.link(ob)
     hoist = ob.vertex_groups.new(name='gonder')
-    hoist.add([j * (SIM['cols'] + 1) for j in range(SIM['rows'] + 1)], 1.0, 'REPLACE')
+    if HANG:
+        hoist.add(list(range(SIM['cols'] + 1)), 1.0, 'REPLACE')
+    else:
+        hoist.add([j * (SIM['cols'] + 1) for j in range(SIM['rows'] + 1)], 1.0, 'REPLACE')
     return ob
 
 
@@ -110,7 +157,9 @@ def add_forces(scene, frames):
     rng = np.random.default_rng(SIM['seed'])
     bpy.ops.object.effector_add(type='WIND', location=(-1.0, 0.0, 0.0))
     wind = bpy.context.object
-    wind.rotation_euler = (0.0, math.pi / 2, math.radians(SIM['yaw']))
+    # Asılı sancakta esinti önden (kameradan bezin arkasına) eser.
+    base_rot = (-math.pi / 2, 0.0, 0.0) if HANG else (0.0, math.pi / 2, 0.0)
+    wind.rotation_euler = (base_rot[0], base_rot[1], math.radians(SIM['yaw']))
     wind.field.strength = SIM['wind']
     wind.field.flow = 1.0
 
@@ -133,15 +182,20 @@ def add_forces(scene, frames):
         wind.field.keyframe_insert('strength', frame=f)
         # Yön salınımı bezi iki yana şişirir; sabit yönlü rüzgâr onu gergin bir levhaya çevirir.
         swing = math.sin(t * 1.27 + phases[1]) + 0.5 * math.sin(t * 2.9 + phases[2])
-        wind.rotation_euler = (0.0, math.pi / 2, math.radians(SIM['yaw'] + SIM['swing'] * swing / 1.5))
+        wind.rotation_euler = (base_rot[0], base_rot[1], math.radians(SIM['yaw'] + SIM['swing'] * swing / 1.5))
         wind.keyframe_insert('rotation_euler', frame=f)
         # Girdap rüzgâr yönünde akar: kıvrım gönderden uca doğru yürüsün.
-        turb.location = (1.5 + t * SIM['turb_speed'], 0.35 * math.sin(t * 0.7), t * 0.55)
+        if HANG:
+            # Girdap yukarıdan aşağı akar: dalga çubuktan etek kenarına yürür.
+            turb.location = (1.5 + 0.4 * math.sin(t * 0.5), 0.3 * math.sin(t * 0.7), 1.0 - t * SIM['turb_speed'])
+        else:
+            turb.location = (1.5 + t * SIM['turb_speed'], 0.35 * math.sin(t * 0.7), t * 0.55)
         turb.keyframe_insert('location', frame=f)
 
 
 def sim_key():
-    return hashlib.sha1(repr(sorted(SIM.items())).encode()).hexdigest()[:12]
+    extra = f'hang{PLEATS}/{GATHER}/{PLEAT_DEPTH}' if HANG else 'fly' if FLY else ''
+    return hashlib.sha1((repr(sorted(SIM.items())) + extra).encode()).hexdigest()[:12]
 
 
 def simulate():
@@ -211,7 +265,10 @@ def smooth_grid(loop, rounds):
         padded = np.pad(grid, ((0, 0), (1, 1), (1, 1), (0, 0)), mode='edge')
         blur = (padded[:, :-2, 1:-1] + padded[:, 2:, 1:-1]
                 + padded[:, 1:-1, :-2] + padded[:, 1:-1, 2:]) / 4
-        blur[:, :, 0] = grid[:, :, 0]
+        if HANG:
+            blur[:, 0, :] = grid[:, 0, :]
+        else:
+            blur[:, :, 0] = grid[:, :, 0]
         grid = grid * 0.4 + blur * 0.6
     return grid.reshape(loop.shape)
 
@@ -250,8 +307,23 @@ def make_loop(raw, frames, step, fade):
 # --- Geçişler ----------------------------------------------------------------
 
 
+def frame_bounds_hang(loop, cell_w):
+    """Asılı sancak: hareketin tamamını saran çerçeve, iki yana da pay (bez sola da salınır)."""
+    x_min, x_max = float(loop[..., 0].min()), float(loop[..., 0].max())
+    z_min, z_max = float(loop[..., 2].min()), float(loop[..., 2].max())
+    pad = CLOTH_W * 4.0 / cell_w
+    fw = (x_max - x_min) + 2 * pad
+    fh = (z_max - z_min) + 2 * pad
+    cell_h = int(round(cell_w * fh / fw / 2)) * 2
+    fh_fit = fw * cell_h / cell_w
+    z_mid = (z_max + z_min) / 2
+    return {'x0': x_min - pad, 'fw': fw, 'z_top': z_mid + fh_fit / 2, 'fh': fh_fit, 'w': cell_w, 'h': cell_h}
+
+
 def frame_bounds(loop, cell_w):
     """Hareketin tamamını saran çerçeve; gönder kenarı çerçevenin sol kenarıdır."""
+    if HANG:
+        return frame_bounds_hang(loop, cell_w)
     x_max = float(loop[..., 0].max())
     z_min, z_max = float(loop[..., 2].min()), float(loop[..., 2].max())
     pad = CLOTH_W * 4.0 / cell_w
@@ -278,7 +350,80 @@ def material_uv():
     return mat
 
 
+def material_wool():
+    """Yün bayrak bezi: mat dağınık yansıma, kenarda yumuşak sheen (elyaf tüyü), ince
+    geçirgenlik ve bezle birlikte kayan ince kabarık (iplik kalınlık farkı, elyaf düğümü).
+    Kabarık bez koordinatında (flagUV): kıvrım dönünce o da döner, yüzeye yapışık kalır."""
+    mat = bpy.data.materials.new('yun')
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    uv = nt.nodes.new('ShaderNodeAttribute')
+    uv.attribute_name = 'flagUV'
+    # Bez 3:2; koordinat en-boyla düzeltilir ki düğümler yuvarlak kalsın.
+    scale = nt.nodes.new('ShaderNodeVectorMath')
+    scale.operation = 'MULTIPLY'
+    scale.inputs[1].default_value = (CLOTH_W, CLOTH_H, 1.0)
+    slub = nt.nodes.new('ShaderNodeTexNoise')
+    slub.inputs['Scale'].default_value = SLUB['scale']
+    slub.inputs['Detail'].default_value = 6.0
+    slub.inputs['Roughness'].default_value = 0.62
+    bump = nt.nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = SLUB['strength']
+    bump.inputs['Distance'].default_value = 0.012
+    bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled')
+    bsdf.inputs['Base Color'].default_value = (0.8, 0.8, 0.8, 1)
+    bsdf.inputs['Roughness'].default_value = 0.93
+    for name, value in (('Sheen Weight', 0.55), ('Sheen Roughness', 0.45), ('Specular IOR Level', 0.2)):
+        if name in bsdf.inputs:
+            bsdf.inputs[name].default_value = value
+    through = nt.nodes.new('ShaderNodeBsdfTranslucent')
+    through.inputs['Color'].default_value = (0.8, 0.8, 0.8, 1)
+    mix = nt.nodes.new('ShaderNodeMixShader')
+    mix.inputs[0].default_value = 0.14
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    nt.links.new(uv.outputs['Vector'], scale.inputs[0])
+    nt.links.new(scale.outputs['Vector'], slub.inputs['Vector'])
+    nt.links.new(slub.outputs['Fac'], bump.inputs['Height'])
+    nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+    nt.links.new(bump.outputs['Normal'], through.inputs['Normal'])
+    nt.links.new(bsdf.outputs[0], mix.inputs[1])
+    nt.links.new(through.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs['Surface'])
+    return mat
+
+
+# İnce kabarık: düğüm ölçeği (bez boyunca kaç düğüm) ve kabartı gücü.
+SLUB = {'scale': 9.0, 'strength': 0.22}
+
+
+def sky_world(world):
+    """Üstü açık, altı koyu gökyüzü: kıvrımın üst yüzü aydınlanır, alt yüzü ve çukuru
+    gölgede kalır (düz gri ortam her yüzü aynı aydınlatıp kıvrımı yassılatıyordu)."""
+    nt = world.node_tree
+    nt.nodes.clear()
+    coord = nt.nodes.new('ShaderNodeTexCoord')
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+    remap = nt.nodes.new('ShaderNodeMapRange')
+    remap.inputs['From Min'].default_value = -1.0
+    remap.inputs['From Max'].default_value = 1.0
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position = 0.35
+    ramp.color_ramp.elements[0].color = (0.06, 0.06, 0.07, 1)
+    ramp.color_ramp.elements[1].position = 0.85
+    ramp.color_ramp.elements[1].color = (0.62, 0.64, 0.68, 1)
+    bg = nt.nodes.new('ShaderNodeBackground')
+    out = nt.nodes.new('ShaderNodeOutputWorld')
+    nt.links.new(coord.outputs['Generated'], sep.inputs[0])
+    nt.links.new(sep.outputs['Z'], remap.inputs['Value'])
+    nt.links.new(remap.outputs['Result'], ramp.inputs['Fac'])
+    nt.links.new(ramp.outputs['Color'], bg.inputs['Color'])
+    nt.links.new(bg.outputs[0], out.inputs['Surface'])
+
+
 def material_cloth():
+    if FLY:
+        return material_wool()
     mat = bpy.data.materials.new('kumas')
     mat.use_nodes = True
     nt = mat.node_tree
@@ -332,7 +477,12 @@ def build_render_scene(loop, box):
 
     world = bpy.data.worlds.new('ortam')
     world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs[0].default_value = (0.34, 0.34, 0.34, 1)
+    if FLY:
+        sky_world(world)
+        sun_data.energy = 2.6
+        sun_data.angle = math.radians(18.0)
+    else:
+        world.node_tree.nodes['Background'].inputs[0].default_value = (0.34, 0.34, 0.34, 1)
     scene.world = world
 
     r = scene.render
@@ -396,10 +546,16 @@ def render_passes(loop, box, samples):
         scene.cycles.samples = samples
         scene.cycles.pixel_filter_type = 'BLACKMAN_HARRIS'
         scene.cycles.filter_width = 1.5
-        scene.cycles.max_bounces = 3
-        scene.cycles.diffuse_bounces = 2
+        scene.cycles.max_bounces = 4 if FLY else 3
+        scene.cycles.diffuse_bounces = 3 if FLY else 2
         scene.cycles.transmission_bounces = 2
+        if FLY:
+            # Kıvrım içi ışık geçişi gürültüsüz kalsın (sabit tohum: kare kare titremez).
+            scene.cycles.use_denoising = True
+            scene.cycles.denoiser = 'OPENIMAGEDENOISE'
         bpy.ops.render.render(write_still=True)
+        if FLY:
+            scene.cycles.use_denoising = False
         px = read_exr(tmp, w, h)
         alpha = px[..., 3]
         shade[i] = px[..., 0] / np.maximum(alpha, 1e-4)
@@ -408,7 +564,8 @@ def render_passes(loop, box, samples):
             log(f'geçiş {i + 1}/{n}  {time.time() - start:.0f} sn')
     # Gönder çerçevenin sol kenarında: süzgeç oradan boşluğu da örnekler ve
     # sapın dibinde yarı saydam bir şerit bırakırdı.
-    cover[:, :, :2] = cover[:, :, 2:3]
+    if not HANG:
+        cover[:, :, :2] = cover[:, :, 2:3]
     return uvs, mask, shade, cover
 
 
@@ -466,7 +623,8 @@ def encode_frames(uvs, mask, shade, cover, box):
     for i in range(n):
         filled, reach = dilate(delta[i], mask[i], 7)
         tone, _ = dilate(shade[i], cover[i] > 0.5, 7)
-        tone = soften(tone[..., 0])
+        # Künye bayrağında ince kabarık ve ikincil kıvrım korunur: yumuşatma onu siliyordu.
+        tone = tone[..., 0] if FLY else soften(tone[..., 0])
         # Bayrak rengi sRGB: ışık çarpanı da algısal uzayda olmalı, yoksa kıvrımın
         # gölgesi bayrağı karartır.
         factor = np.maximum(tone / mid, 0) ** (1 / 2.2)
@@ -527,8 +685,8 @@ def pack_atlas(frames, columns, gutter):
 def patch_runtime(meta):
     """Sabitler kaynak koda yazılır: sancağın tuval payı atlas yüklenmeden bilinmeli."""
     body = (
-        '// <cloth-atlas> scripts/art/flag-cloth.py yazar; elle değiştirme.\n'
-        'const CLOTH = {\n'
+        f'// <{BLOCK_TAG}> scripts/art/flag-cloth.py{" --hang" if HANG else " --fly" if FLY else ""} yazar; elle değiştirme.\n'
+        f'const {BLOCK_CONST} = {{\n'
         f"  frames: {meta['frames']}, columns: {meta['columns']}, rows: {meta['rows']},\n"
         f"  cellW: {meta['cellW']}, cellH: {meta['cellH']}, gutter: {meta['gutter']},\n"
         f"  width: {meta['width']}, height: {meta['height']},\n"
@@ -538,13 +696,13 @@ def patch_runtime(meta):
         f"  // R, G kanallarının çözüm aralığı.\n"
         f"  duMin: {meta['duMin']:.5f}, duMax: {meta['duMax']:.5f}, dvMin: {meta['dvMin']:.5f}, dvMax: {meta['dvMax']:.5f},\n"
         '};\n'
-        '// </cloth-atlas>'
+        f'// </{BLOCK_TAG}>'
     )
     with open(RUNTIME_JS, encoding='utf-8', newline='') as fh:
         source = fh.read()
-    pattern = re.compile(r'// <cloth-atlas>.*?// </cloth-atlas>', re.S)
+    pattern = re.compile(rf'// <{BLOCK_TAG}>.*?// </{BLOCK_TAG}>', re.S)
     if not pattern.search(source):
-        log('UYARI: flagWave.js içinde <cloth-atlas> bloğu yok, sabitler yazılmadı:')
+        log(f'UYARI: flagWave.js içinde <{BLOCK_TAG}> bloğu yok, sabitler yazılmadı:')
         print(body, flush=True)
         return
     with open(RUNTIME_JS, 'w', encoding='utf-8', newline='') as fh:

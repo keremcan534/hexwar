@@ -1,0 +1,40 @@
+/* ==========================================================================
+   BİLGİ KARTI: TERİMLER VE MİNİK İKONLAR (tooltip.js decorate, tipTerms.js).
+   Kart yüzeyi skin.css §9'dadır ve düzdür; burada yalnız satır içi öğeler var.
+   Kerem 2026-11-28: "tooltip açıklamalarına minik ikonlar… altı çizili mouse ile
+   üzerine gelebildiğimiz yerler".
+   ========================================================================== */
+
+/* Minik ikon: harf boyunda, satırı itmez. Doygunluk arayüzün ikon kısıntısıyla aynı
+   (styles.css .art-item img %34 kısık): kartta renkli bir leke olmasın. */
+.tip-ico {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin: 0 3px 0 0;
+  vertical-align: -3px;
+  object-fit: contain;
+  filter: saturate(0.66);
+  pointer-events: none;
+}
+
+/* İkon ve kelimesi satır sonunda ayrılmaz. */
+.tip-icw { white-space: nowrap; }
+
+/* Başlık ikonu biraz iri: başlık yazısı 15 px. */
+.tip-head b .tip-ico { width: 18px; height: 18px; margin-right: 5px; vertical-align: -3px; }
+
+/* Altı çizili terim: kesik çizgi, metinle aynı renk ailesi. İkon çizginin dışında kalır
+   (img dekorasyon almaz); terim kalın değil, paragraf kararmasın. */
+.tip-term {
+  font-weight: 600;
+  text-decoration: underline dashed;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* İç kart (tek cümlelik terim): dar ve kısa. Üst kartın yanında durur (tooltip.js place). */
+.tip-card.tip-define { width: 248px; }
+.tip-card.tip-define .tip-text.tip-lead { margin-top: 6px; font-size: 13px; }
+.tip-card.tip-define .tip-head b { font-size: 14px; }
+.tip-card.tip-define .tip-value { font-size: 13.5px; }

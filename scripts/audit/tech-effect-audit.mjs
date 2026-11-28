@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { MODIFIER_KEYS } from '../../src/game/modifiers.js';
 import { HERITAGE, TECHNOLOGIES } from '../../src/game/technology.js';
 import { ADVISOR_SLOTS, GOVERNMENTS, PARTIES } from '../../src/game/politics.js';
+import { NODES } from '../../src/game/programmeDefs.js';
 import { section, sub, finding, reportFindings } from './harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
@@ -41,6 +42,8 @@ for (const folders of Object.values(TECHNOLOGIES)) {
 // Miras (1836-1890 ağacı) her ulusa uygulanır: anahtarları da okunmalı.
 for (const tech of HERITAGE) effectSources.push([`heritage ${tech.id}`, tech.effects]);
 for (const party of Object.values(PARTIES)) effectSources.push([`party ${party.id}`, party.effects]);
+// Parti programı düğümleri (TASARIM §20): kademe başına etki, aynı toplama yazılır.
+for (const node of Object.values(NODES)) effectSources.push([`programme ${node.id}`, node.effects]);
 for (const government of Object.values(GOVERNMENTS)) effectSources.push([`government ${government.id}`, government.effects]);
 for (const slot of Object.values(ADVISOR_SLOTS)) {
   for (const type of slot.types) effectSources.push([`advisor ${type.id}`, type.effects]);

@@ -201,6 +201,8 @@ const NATION_FIELDS = [
   'navy', 'shipsLost',
   // Odak listesi: kabine boş odak yuvalarını doldursun mu (false = hayır).
   'focusAuto',
+  // Kalkınma önceliği (econ/investment.js DEV_PRIORITIES); yazılmazsa 'balanced'.
+  'devPriority',
   // Kurtarıcı geçişi (nationBirth.js): kopan devletin eski efendisinin
   // düşmanlarına verdiği askerî geçiş. Yazılmazsa yüklenen oyunda ordu cepte kalır.
   'passage',
@@ -300,6 +302,11 @@ export function serialize(game) {
     replay: serializeReplay(world),
     // Gazete arşivi (press.js): basılmış sayılar türetilemez. Simülasyon okumaz.
     press: world.press ?? null,
+    // Oyuncunun imzası/mührü (ui/signature.js). Simülasyon okumaz; yoksa profilden gelir.
+    playerMark: world.playerMark ?? null,
+    // Dünya krizleri (crises.js): açık krizler, kıvılcım ısıları, bekleme ve
+    // geçmiş türetilemez. Yazılmazsa yüklenen oyun krizlerden kopar.
+    crises: world.crises ?? null,
     battleSystem: {
       nextId: world.battleSystem?.nextId ?? 1,
       // Aktif muharebeler ARTIK kayda girer. Eskiden bilerek dusuruluyordu
@@ -812,6 +819,7 @@ export function deserialize(game, data) {
   turns.log = data.log ?? [];
   world.worldEvents = data.worldEvents ?? null;
   world.formedNations = data.formedNations ?? null;
+  world.crises = data.crises ?? null;
   ensureEconomy(world);
   for (const nation of world.nations) ensurePolitics(world, nation);
   ensureProvinces(world);
@@ -879,6 +887,7 @@ export function deserialize(game, data) {
   game.setSpeed(0);
   // Olaylardan ÖNCE: `turn` olayı gazeteyi çağırır, arşiv yerinde olmalı.
   world.press = data.press ?? null;
+  world.playerMark = data.playerMark ?? null;
 
   game.selected = null;
   game.activeGeneral = null;

@@ -44,12 +44,14 @@ import {
   runProvinces, setProvinceOwner,
 } from './provinces.js';
 import { initPolitics, runPolitics } from './politics.js';
+import { runProgramme } from './programme.js';
 import { runLeaders, seedLeaders } from './leaders.js';
 import { runNavy } from './navy.js';
 import { runSeaLanes } from './seaLanes.js';
 import { runResettlements } from './culturePolicy.js';
 import { occupationAftermath, runPolicies } from './policies.js';
 import { runMovements } from './movements.js';
+import { runCrises } from './crises.js';
 import { releaseCasualties } from './levy.js';
 import { updatePockets } from './pockets.js';
 import { supplyFactor } from './econ/bills.js';
@@ -666,6 +668,9 @@ export class TurnManager {
     // Ulusal hareketler kumelerin bu haftaki huzursuzlugunu okur; kopus
     // sahiplik degistirdigi icin isciler bundan SONRA dagitilir.
     runMovements(this.game);
+    // Dünya krizleri (TASARIM §19): hareketin bu haftaki hâlini okur; çözümün
+    // sahiplik değişimi de işçiler dağıtılmadan önce olur. Kendi zar akışı.
+    runCrises(this.game);
     yield* pause('provinces');
     // Şehir boyu province nüfusundan okunur (çizim ve prestij).
     refreshCities(world);
@@ -699,6 +704,8 @@ export class TurnManager {
     // Siyaset ekonomiden SONRA: istikrar ve parti desteği bu haftanın
     // tüketim malını, gıdasını ve savaşını okur.
     runPolitics(this.game);
+    // Parti programı: bu haftanın seçiminden sonraki hükûmet yetki yazar (TASARIM §20).
+    runProgramme(this.game);
     // Seçim ve hükûmet değişimi bu hafta yazıldı: lider onlardan okur.
     runLeaders(this.game);
     runAgenda(this.game);

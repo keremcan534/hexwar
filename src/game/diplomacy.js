@@ -600,7 +600,9 @@ export function makePeace(game, a, b, options = {}) {
     // hafta ikinci bir baris ilkinin kartina yapisip "Peace with X" derken
     // Y ile imzalanmis oluyordu. peace.js kendi kartini ayni anahtarla basar;
     // ikisi birlesince tek kart kalir (Astra6 B5).
-    game.turns.addLog(options.settle === false
+    // `logged`: barış masası (peace.signPeace) kendi satırını ve kartını yazdı;
+    // ikinci "Peace signed" satırı günlükte aynı barışı iki kez anıyordu.
+    if (!options.logged) game.turns.addLog(options.settle === false
       ? `Peace signed with ${other.name}.`
       : `Peace signed with ${other.name}; ${transferred} occupied provinces changed sovereignty.`,
     { kind: 'PEACE', key: `peace-${other.id}` });

@@ -614,3 +614,19 @@
 #menu .mm-brand:has(.mm-logo-full) #menu-title {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+/* Blender sahnesinin videosu (ui/menuScene.js): resmin üstünde durur, oynamaya başlayınca
+   erir. Oynayamazsa saydam kalır, altındaki ilk kare görünür. */
+#menu .menu-video { opacity: 0; transition: opacity 1.4s ease; animation: none; }
+#menu .menu-video.is-ready { opacity: 1; }
+:root[data-motion="off"] #menu .menu-video { display: none; }
+
+/* Harita masası teması: lamba ışığının pirinci, odanın soğuk gölgesi. */
+.menu[data-theme="war-table"] {
+  --menu-accent: #c9a462;
+  --menu-line: rgba(201, 164, 98, 0.36);
+  --menu-line-soft: rgba(201, 164, 98, 0.15);
+  --menu-wash: rgba(201, 164, 98, 0.11);
+  --menu-glow: rgba(216, 160, 86, 0.24);
+  --menu-rail-tint: rgba(9, 12, 15, 0.28);
+}

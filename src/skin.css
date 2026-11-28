@@ -602,34 +602,6 @@
 }
 
 /* ==========================================================================
-   12. KEŞİF KARTI — müze plakasının küçük kardeşi: süslü çerçeve, resim
-       pirinç yuvada, "dünyada ilk" yanık pirinç şerit.
-   ========================================================================== */
-.discovery {
-  border-color: transparent;
-  background: none;
-  border-image: var(--sk-img-cerceve) 52 fill / 16px / 0 stretch;
-  box-shadow: 0 0 30px rgba(241, 217, 156, 0.18), 0 16px 44px rgba(0, 0, 0, 0.65);
-}
-.discovery-art { margin: 10px 0 10px 10px; border-radius: 2px; }
-.discovery-art::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-image: var(--sk-img-yuva) 16 / 6px / 0 stretch;
-  pointer-events: none;
-}
-.discovery-art:not(.has-art) {
-  background:
-    radial-gradient(circle at 50% 45%, rgba(241, 217, 156, 0.24), transparent 55%),
-    linear-gradient(rgba(150, 200, 245, 0.07) 1px, transparent 1px) 0 0 / 16px 16px,
-    linear-gradient(90deg, rgba(150, 200, 245, 0.07) 1px, transparent 1px) 0 0 / 16px 16px,
-    linear-gradient(180deg, #13324e, #0a1c2e);
-}
-.discovery-body h3 { text-shadow: 0 2px 6px #000; }
-.discovery-first { background: none; border-image: var(--sk-dugme-secili); text-shadow: 0 1px 0 rgba(255, 240, 200, 0.45); }
-
-/* ==========================================================================
    13. SATIR, İKON DÜĞMESİ, ÇİP, HARİTA KİPLERİ — kalan aileler aynı dilde.
        Satır düğme değil liste öğesidir: kabarmaz; üstüne gelince soldan
        pirinç ışık vurur, seçili satır daha güçlü. İkon düğmesi pirinç halkalı
@@ -835,3 +807,25 @@
   box-shadow: none;
 }
 .k-dvrow .ec-dvlv .k-pips > i.on { background-image: url('../assets/ui/parts/pip_on.webp'); }
+
+/* ==========================================================================
+   16. DERİNLİK VE KÜÇÜK HAREKET (2026-11-28; Kerem: "paint hissini götürmek için
+       gerekli animasyonlar ve derinliği katalım"). Sekme açılışına animasyon YOK
+       (Kerem 11-19: "her sekmede açılış animasyonu gözü rahatsız ediyor"); hareket
+       yalnız oyuncunun dokunduğu yerde ve haritadaki seçim panelinin açılışında,
+       120-180 ms. Ayarlardaki hareket kapalıysa (data-motion) hiçbiri oynamaz.
+   ========================================================================== */
+/* Panel yüzeyi kenarda kararır: düz renk levha değil, çerçevesine gömülü bir çukur. */
+.k-panel::after { box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 236, 196, 0.05); }
+
+/* Tıklanan kart üzerine gelince bir piksel kalkar, gölgesi uzar. */
+:root[data-motion="on"] .k-kpi[data-tip],
+:root[data-motion="on"] .dip-card { transition: transform 0.14s ease, box-shadow 0.14s ease; }
+:root[data-motion="on"] .k-kpi[data-tip]:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(241, 217, 156, 0.35), 0 7px 14px rgba(0, 0, 0, 0.55); }
+:root[data-motion="on"] .dip-card:hover { transform: translateY(-1px); box-shadow: 0 7px 14px rgba(0, 0, 0, 0.5); }
+
+/* Haritadaki seçim paneli (province, ordu) belirirken alttan yerine oturur. Panel
+   gizliyken display:none olduğundan animasyon yalnız açılışta oynar, haftalık
+   tazelemede tekrarlanmaz. */
+@keyframes hw-sheet-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+:root[data-motion="on"] .sheet { animation: hw-sheet-in 0.18s cubic-bezier(0.2, 0.7, 0.2, 1) both; }

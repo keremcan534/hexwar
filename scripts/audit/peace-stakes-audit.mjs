@@ -11,7 +11,7 @@ import {
   offerRefusal, offerMeetsExpectation, warScore, acceptanceTolerance,
   occupiedProvincesOf, provinceKeyOf, MAX_DEMAND_PROVINCES,
 } from '../../src/game/peace.js';
-import { declareWarNow, atWar } from '../../src/game/diplomacy.js';
+import { MIN_WAR_TURNS, declareWarNow, atWar, relation } from '../../src/game/diplomacy.js';
 import { controllerOf } from '../../src/game/control.js';
 
 section('BARIS BEDELI / SAVAS STAKE DENETIMI');
@@ -27,6 +27,8 @@ const [aggressor, victim] = alive;
 // Ilanin Siyasi Guc bedeli bu denetimin konusu degil (TASARIM.md §12).
 aggressor.power = 500;
 if (!atWar(world, aggressor.id, victim.id)) declareWarNow(game, aggressor.id, victim.id);
+// Masa savaşın ilk MIN_WAR_TURNS haftasında kapalı (peace.talksLockedFor): savaş geriye yaşlandırılır.
+relation(world, aggressor.id, victim.id).since -= MIN_WAR_TURNS;
 // Kurbanin kareleri saldirganin kontrolune gecirilir (cephe simulasyonu yerine
 // dogrudan kontrol atamasi: bu test BARIS KAPISINI olcer, savasi degil).
 let seized = 0;

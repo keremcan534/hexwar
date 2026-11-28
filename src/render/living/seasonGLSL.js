@@ -69,7 +69,9 @@ vec3 seasonLand(vec3 col, vec2 world, vec3 Ldir) {
   float edge = tC + amp * uSeasonCool * 0.28 + n1 * 1.2 + n2 * 1.8 * f2 + n3 * 1.4 * f3;
 #ifdef GFX
   vec4 Tt = gfxTerrain(world);
-  vec2 gg = gfxHeightGradMS(world, gfxPx());
+  // Stilin sırt ayrıntısı (gfxReliefDetail) da: kar çizgisi sırtta tutar,
+  // güneşe dönük oluk duvarında erir; ışığı da onu taşır.
+  vec2 gg = gfxHeightGradMS(world, gfxPx()) + gfxReliefDetail;
   edge += -(Tt.r - Tt.g) * 24.0 + clamp(dot(-gg * uHeightScale, Ldir.xy) / Ldir.z, -1.5, 1.5) * 0.9;
 #endif
   float snow = 1.0 - smoothstep(-1.3, 0.1, edge);

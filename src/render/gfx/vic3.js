@@ -51,6 +51,9 @@ uniform float uVicDebug;     // 0 kapalı; 1 kar örtüsü, 2 kaya, 3 tarla, 4 k
 uniform vec4 uVicDepth;      // x ortam kapanması, y yükseklik tonu, z biyom rengi payı (siyasi), w ışık/gölge sıcaklığı
 uniform vec4 uVicPeak;       // siyasi: x kaya örtüsü, y kar örtüsü, z kayanın doygunluk kaybı, w kar parlaklığı
 uniform vec4 uVicCoast;      // x kumsal eni (hex), y kumsal payı, z yalı yarı eni (hex), w yarın ışık payı
+uniform vec4 uVicRelief;     // x sırt genliği, y tepe payı, z ova payı, w oluk genliği
+uniform vec4 uVicRelief2;    // x sırt hücresi (hex), y eğim karartması, z bükülme (hex), w kâğıt dokusu
+uniform vec2 uVicTone;       // x açık taban inişi, y parlaklık omzunun başı
 
 const float VIC_TEX = 512.0;
 const float VIC_GS = ${GRAD_SCALE.toFixed(1)};
@@ -239,6 +242,151 @@ vec2 vicCoast(GfxLand L, vec4 T, float slope) {
   return vec2(beach, face * lip);
 }
 
+/**
+ * Periyodik gradyan gürültüsü, analitik türevle: (değer ~±0.7, d/dx, d/dy
+ * dünya birimi başına). Değer gürültüsü sırt katlamasında kafes eksenine
+ * hizalı basamak bırakıyordu; gradyan gürültüsünün sıfır kümesi kıvrımlıdır.
+ * Kafes gfxNoise gibi dünya enini tam böler: sarmal dikişinde sırt kopmaz.
+ */
+vec3 vicNoiseD(vec2 world, float cellWorld, float salt) {
+  float nc = max(1.0, floor(uFieldSpan.x / cellWorld + 0.5));
+  float cw = uFieldSpan.x / nc;
+  vec2 p = (gfxWrap(world) - uFieldOrigin) / cw;
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+  float x0 = mod(i.x, nc);
+  float x1 = mod(i.x + 1.0, nc);
+  uint s = uint(salt);
+  float y0 = i.y + 4096.0;
+  float ha = float(gfxHashU(uvec3(uint(x0), uint(y0), s)) & 1023u) * (6.2831853 / 1024.0);
+  float hb = float(gfxHashU(uvec3(uint(x1), uint(y0), s)) & 1023u) * (6.2831853 / 1024.0);
+  float hc = float(gfxHashU(uvec3(uint(x0), uint(y0 + 1.0), s)) & 1023u) * (6.2831853 / 1024.0);
+  float hd = float(gfxHashU(uvec3(uint(x1), uint(y0 + 1.0), s)) & 1023u) * (6.2831853 / 1024.0);
+  vec2 ga = vec2(cos(ha), sin(ha));
+  vec2 gb = vec2(cos(hb), sin(hb));
+  vec2 gc = vec2(cos(hc), sin(hc));
+  vec2 gd = vec2(cos(hd), sin(hd));
+  float va = dot(ga, f);
+  float vb = dot(gb, f - vec2(1.0, 0.0));
+  float vc = dot(gc, f - vec2(0.0, 1.0));
+  float vd = dot(gd, f - vec2(1.0, 1.0));
+  float k4 = va - vb - vc + vd;
+  float v = va + u.x * (vb - va) + u.y * (vc - va) + u.x * u.y * k4;
+  vec2 d = ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd)
+         + du * (u.yx * k4 + vec2(vb - va, vc - va));
+  return vec3(v, d / cw);
+}
+
+/**
+ * DAĞ AYRINTISI (2026-11-29, Kerem: konseptin "aşırı gerçekçi" haritası).
+ * Pişmiş yükseklik hex başına 8 teksel ve Gauss süzmeli: dağ yakında ışıkta
+ * yumuşak bulut lekesi gibi okunuyordu. Gerçek gölgeli kabartmayı (Imhof,
+ * SRTM) okutan şey keskin sırt çizgisi ve aralarındaki vadi dizisidir; burada
+ * piksel başına sırt katlamalı (ridged multifractal) gradyan gürültüsü kurulur
+ * ve yalnız EĞİME eklenir (yükseklik dokusu, kar/kaya kapsaması değişmez).
+ *   - Alan iki düşük frekanslı gürültüyle bükülür: sırtlar düz kafes değil,
+ *     kıvrılan dağ omurgası gibi akar.
+ *   - Her oktav bir öncekinin sırtında güçlü, vadisinde zayıftır: ayrıntı
+ *     tepeye toplanır, vadi tabanı düz kalır.
+ *   - Katlama |n| yumuşatılmış mutlak değerle (bir piksellik eğim payı):
+ *     sırt keskin ama ekran pikselinden ince değil.
+ *   - Oktav ekranda 2-6 pikselin altına inince söner (uzakta karıncalanma
+ *     yerine ton). Uzak zoomda yalnız en kaba oktav kalır.
+ * Dönüş: yükseklik birimi / dünya birimi; çağıran kapıyla çarpar.
+ */
+vec2 vicRidgeGrad(vec2 world, float px) {
+  float hexW = uHexSize * 1.7320508;
+  float cw = hexW * uVicRelief2.x;
+  float wr = hexW * uVicRelief2.z;
+  // Bükülme: iki kaba gürültü; değer x/y ayrı tuzla (ikisi aynı olsa kayma çapraz bir çizgiye düşer).
+  vec2 wq = world + (vec2(gfxNoise(world, hexW * 2.6, 401.0), gfxNoise(world, hexW * 2.6, 402.0)) - 0.5) * wr
+                  + (vec2(gfxNoise(world, hexW * 0.9, 403.0), gfxNoise(world, hexW * 0.9, 404.0)) - 0.5) * wr * 0.35;
+  vec2 g = vec2(0.0);
+  float a = 1.0;
+  float wgt = 1.0;
+  for (int o = 0; o < 4; o++) {
+    float fade = gfxScreenFade(cw);
+    if (fade <= 0.0) break;
+    vec3 n = vicNoiseD(wq, cw, 411.0 + float(o) * 19.0);
+    float e = max(0.06, length(n.yz) * px * 1.2);
+    float an = sqrt(n.x * n.x + e * e);
+    float r = 1.0 - an;                       // sırtta ~1, vadide ~0.3
+    vec2 dr = -(n.x / an) * n.yz;
+    // Kare: sırt sivri, yamaç içbükey (aşınmış dağın profili).
+    g += 2.0 * r * dr * a * fade * wgt;
+    wgt = clamp(r * r * 1.5, 0.15, 1.0);
+    cw *= 0.5;
+    a *= 0.45;
+  }
+  return g * uVicRelief.x;
+}
+
+/**
+ * AŞINMA OLUKLARI: sırt ayrıntısının üstüne, YEREL eğime (taban + sırt)
+ * hizalı fazör olukları (gfxGully). Yön sırtın kendi yamacından geldiği için
+ * oluk mahmuzun iki yanından ayrı ayrı iner: dendritik vadi ağı. Yalnız
+ * sırtlı gürültü izotropik "buruşuk kâğıt" okunuyordu; gerçek dağın yamacı
+ * aşağı akan çizgilerden oluşur. Oluk eğimsiz zeminde açılmaz.
+ */
+vec2 vicGullyGrad(vec2 world, vec2 base, float amp) {
+  float hexW = uHexSize * 1.7320508;
+  vec2 acc = base;
+  vec2 g = vec2(0.0);
+  float wave = hexW * 0.62;
+  float a = amp;
+  float px = gfxPx();
+  for (int o = 0; o < 3; o++) {
+    float fade = gfxScreenFade(wave * 0.5);
+    if (fade <= 0.0) break;
+    float bl = length(acc);
+    vec2 dir = acc / max(bl, 1e-6);
+    vec3 gg = gfxGully(world, dir, wave * 1.1, wave, 571.0 + float(o) * 13.0);
+    float e = max(0.10, length(gg.yz) * px * 1.5);
+    float s = gg.x * inversesqrt(gg.x * gg.x + e * e);
+    vec2 d = -s * gg.yz * a * fade * smoothstep(0.0004, 0.003, bl);
+    g += d;
+    acc += d;
+    wave *= 0.5;
+    a *= 0.5;
+  }
+  return g;
+}
+
+/** Yumuşak omuz: k0'a dek doğrusal, üstü tanh ile 1'e yaklaşır (eğim süreklidir). */
+float vicShoulder(float x, float k0) {
+  if (x <= k0) return x;
+  float r = 1.0 - k0;
+  return k0 + r * tanh((x - k0) / r);
+}
+
+/** Arazi kapısından ayrıntı payı: dağ 1, tepe y, ova z (yayla kapısı T.b'den sürekli). */
+float vicReliefGate(vec4 T) {
+  float hill = smoothstep(0.12, 0.50, T.b);
+  float mount = smoothstep(0.55, 0.92, T.b);
+  float gate = uVicRelief.z + (uVicRelief.y - uVicRelief.z) * hill + (1.0 - uVicRelief.y) * mount;
+  // Kıyıya doğru kara denize iner: kıyı rampasında sırt yok.
+  return gate * smoothstep(0.0, 0.6, T.a);
+}
+
+/**
+ * KÂĞIT DOKUSU: çok hafif kanvas greni. Dünyaya çivili (kaydırınca kaymaz)
+ * ama ekranda hep aynı incelikte: iki komşu zoom kademesinin deseni log2
+ * zoomun kesiriyle karışır, kademe dönüşünde aynı tuzla buluşur (sıçrama yok).
+ */
+float vicPaper(vec2 world) {
+  float lz = log2(max(uZoom, 1e-3));
+  float lv = floor(lz);
+  float t = lz - lv;
+  float c0 = 3.2 / exp2(lv);
+  float c1 = c0 * 0.5;
+  float s0 = 600.0 + (lv + 20.0) * 3.0;
+  float a = gfxNoise(world, c0, s0) * 0.6 + gfxNoise(world, c0 * 3.1, s0 + 1.0) * 0.4;
+  float b = gfxNoise(world, c1, s0 + 3.0) * 0.6 + gfxNoise(world, c1 * 3.1, s0 + 4.0) * 0.4;
+  return mix(a, b, t) - 0.5;
+}
+
 vec3 gfxLand(GfxLand L) {
   vec4 T = gfxTerrain(L.world);
   float emerge = smoothstep(uVicZoom.x, uVicZoom.y, uZoom);
@@ -255,6 +403,21 @@ vec3 gfxLand(GfxLand L) {
   // Oluklu eğim: kar oluk duvarından dökülür, kaya orada çıkar (yakında
   // sırt-vadi dalı okunur; uzakta oluk sönük, taban eğimine eşit).
   float slopeE = length(g) * hexW;
+  // Sırt ayrıntısı yalnız IŞIĞA girer: kar/kaya kapsaması pişmiş eğimden
+  // kalır (ayrıntının her yamacı kayaya dönseydi dağ baştan sona gri olurdu).
+  float rGate = vicReliefGate(T) * L.damp * (uVicMode > 1.5 ? 0.0 : 1.0);
+  vec2 gR = vec2(0.0);
+  if (rGate > 0.002 && uVicRelief.x > 0.0) {
+    gR = vicRidgeGrad(L.world, L.px) * rGate;
+    // Uzak zoomda oluk birkaç pikselin altında: ışığa katkısı yok, maliyeti
+    // (oktav başına dokuz hücre) uzak karenin bütçesini yiyordu.
+    if (uZoom > 0.42 && uVicRelief.w > 0.0) gR += vicGullyGrad(L.world, g + gR, uVicRelief.w) * rGate * smoothstep(0.42, 0.6, uZoom);
+  }
+  gfxReliefDetail = gR;
+  vec3 NR = normalize(vec3(-gR * uHeightScale, 1.0));
+  // Eğim karartması: ışığa yan duran dik yamaç da bir tık koyu (Lambert'in
+  // kosinüsü). Doğrusal tepe gölgesi ışığa dik sırtı düz gösteriyordu.
+  float steepD = 1.0 - uVicRelief2.y * (1.0 - NR.z);
 
   // ---- biyom ağırlıkları ----
   GfxBiome b = gfxBiomeAt(L.world);
@@ -350,7 +513,7 @@ vec3 gfxLand(GfxLand L) {
     // Siyasi ve veri kipinde doku örneklenmez: ayrıntı dokusunun eğimi ülke
     // renginde sürtme izi ve küf beneği bırakıyordu. Işık yalnız gerçek
     // yükseklikten (+ yakında oluk): gölgeli rölyef haritası.
-    vec3 N = normalize(vec3(-g * uHeightScale, 1.0));
+    vec3 N = normalize(vec3(-(g + gR) * uHeightScale, 1.0));
     if (uVicMode > 1.5) {
       // Veri kipi: seçim yüzeyi; yalnız kısık kabartma.
       float hd = gfxHillshade(N, L.Ldir, uVicLight.y, 0.92, 1.08);
@@ -379,7 +542,7 @@ vec3 gfxLand(GfxLand L) {
     vec2 coast = vicCoast(L, T, slope);
     if (uVicDebug > 4.5) return vec3(coast.x, 0.5 + coast.y * 0.5, clamp(T.a, 0.0, 1.0));
     float lipL = 1.0 + coast.y * uVicCoast.w;
-    float m = clamp(hill * bl * (1.0 + cav) * ao * hyp * lipL, uVicWash.y, uVicWash.z);
+    float m = clamp(hill * steepD * bl * (1.0 + cav) * ao * hyp * lipL, uVicWash.y, uVicWash.z);
     // Biyom rengi ülke renginin ÇARPANI olarak (doygunluğu normalize): orman
     // ülke rengini bir tık yeşile ve koyuya, çöl sıcağa ve açığa, bozkır
     // sarıya çeker. Ton ülkenin kalır, komşular ayrılır; ova artık tek kova
@@ -391,7 +554,13 @@ vec3 gfxLand(GfxLand L) {
     vec3 c0 = L.base - vec3(gfxLuma(L.base));
     vec3 c1 = nat - vec3(gfxLuma(nat));
     nat = vec3(gfxLuma(nat)) + c1 * clamp(length(c0) / max(length(c1), 1e-4), 0.85, 1.35);
-    float lum = gfxLuma(L.base) * mix(1.0, m, L.damp);
+    // Açık ülke rengi (soluk yeşil, buz mavisi) ışığa pay bırakmalı: parlaklık
+    // 0.8'de ışık yamacı tavana çarpıp düz beyaz plato oluyor, kabartmayı
+    // yalnız gölge lekeleri anlatıyordu. Açık taban bir tık iner ve çıkış
+    // yumuşak omuzla tavana yaklaşır (sırt parlar ama patlamaz).
+    float lb = gfxLuma(L.base);
+    lb -= uVicTone.x * smoothstep(0.45, 0.95, lb) * (lb - 0.45);
+    float lum = vicShoulder(lb * mix(1.0, m, L.damp), uVicTone.y);
     vec3 col = gfxWithLuma(nat, lum);
     // Kaya: dağın taşı ülke renginin altından görünür. Doygunluk düşer, ton
     // sıcak griye kayar; ülke rengi tül gibi kalır (Vic3: dağ yine dağdır).
@@ -402,7 +571,10 @@ vec3 gfxLand(GfxLand L) {
     // duyulur; biçimini kendi gölgesi anlatır (karda aralık dar, gölge soğuk).
     float snowW = snowCov * uVicPeak.y * L.damp;
     if (snowW > 0.0) {
-      float sh = gfxHillshade(N, L.Ldir, k, 0.70, 1.06) * clamp(ao, 0.8, 1.05);
+      // Karda ayrıntının yarısı: beyazın tavanı alçak, sırt ayrıntısı tam
+      // payla karı koyu kıymık beneğine çeviriyordu.
+      vec3 Ns = normalize(vec3(-(g + gR * 0.45) * uHeightScale, 1.0));
+      float sh = gfxHillshade(Ns, L.Ldir, k * 0.6, 0.68, 1.10) * clamp(ao, 0.8, 1.05);
       vec3 sc = vec3(uVicPeak.w * sh) * vec3(0.97, 0.99, 1.03);
       sc = mix(sc, gfxWithLuma(L.base, gfxLuma(sc)), 0.20);
       col = mix(col, sc, snowW);
@@ -434,7 +606,7 @@ vec3 gfxLand(GfxLand L) {
   vec2 gd = mix(s1.g, s2.g, t);
 
   // ---- ışık: arazi normali + doku eğimi, ortalamayı koruyan gölge ----
-  vec2 S = g * uHeightScale + gd * uVicDetail.z * texT;
+  vec2 S = (g + gR) * uHeightScale + gd * uVicDetail.z * texT;
   vec3 N = normalize(vec3(-S, 1.0));
   float kT = mix(uVicLightT.y, uVicLightT.x, texT);
   // Kar zaten beyaza yakın: ışık tarafı tavana çarpıp plastik parlıyordu.
@@ -454,7 +626,7 @@ vec3 gfxLand(GfxLand L) {
   vec2 coast = vicCoast(L, T, slope);
   float lipL = 1.0 + coast.y * uVicCoast.w;
   // Arazi kipinde kumsal biyomdan gelir (kumsal hexi); kıyı şeridi yalnız ışık.
-  vec3 col = sub * mix(1.0, hT * (1.0 + cav) * ao * lipL, L.damp);
+  vec3 col = sub * mix(1.0, hT * steepD * (1.0 + cav) * ao * lipL, L.damp);
   col *= mix(vec3(1.0), vicLightTint(hT * lipL, uVicDepth.w), L.damp);
   // Karın gölgesi soğuk: düz gri gölge karı plastik gösteriyordu.
   float shadeAmt = clamp((1.0 - hT) * 2.5, 0.0, 1.0);
@@ -531,7 +703,10 @@ vec3 gfxBand(GfxLand L, vec3 col, float bd) {
 // Veri kiplerinde klasik derece korunur: seçim yüzeyi bugünkü gibi okunsun
 // (parlaklığı klasikle aynı kalır). Diğer kiplerde eğri yok: S eğrisi koyu
 // siyasi paleti bir kez daha karartıyordu.
-vec3 gfxPost(GfxLand L, vec3 col) { return uVicMode > 1.5 ? gfxClassicGrade(col) : col; }
+vec3 gfxPost(GfxLand L, vec3 col) {
+  if (uVicMode > 1.5) return gfxClassicGrade(col);
+  return uVicRelief2.w > 0.0 ? col * (1.0 + vicPaper(L.world) * uVicRelief2.w) : col;
+}
 `;
 
 const TUNE = {
@@ -622,6 +797,24 @@ const TUNE = {
   beach: 0.50,
   lipW: 0.22,
   lip: 0.18,
+  // GERÇEK KABARTMA (2026-11-29, Kerem: konseptin haritası "aşırı gerçekçi"):
+  // piksel başına sırt katlamalı ayrıntı (vicRidgeGrad). Genlik yükseklik
+  // birimi; dağ tam, tepe ridgeHill, ova ridgePlain payıyla. Hücre en kaba
+  // oktavın boyu (hex), bükülme sırtların kıvrımı (hex). Eğim karartması
+  // ayrıntının dik yamacını bir tık koyultur; kâğıt grenin ± payı.
+  ridge: 0.065,  // 0.052 yumuşak kaldı, 0.10 kamuflaj lekesine dönüyordu (2026-11-29)
+  ridgeHill: 0.45,
+  ridgePlain: 0.05,
+  gully: 0.012,
+  ridgeCell: 1.6,
+  ridgeWarp: 0.9,
+  slopeDark: 0.12,
+  paper: 0.035,
+  // Açık ülke tabanının inişi ve parlaklık omzu (ışık yamacı patlamasın).
+  lightDrop: 0.35,
+  shoulder: 0.70,
+  // Province sınırı: 1 düz ince mürekkep (konsept), 0 eski kesik kalem.
+  provinceInk: 1,
   // Hata ayıklama görünümü: 1 kar, 2 kaya, 3 tarla, 4 kasaba, 5 kıyı
   // (siyasi kip; R kumsal, G yalı yarının ışığı, B kıyı uzaklığı).
   debug: 0,
@@ -748,6 +941,27 @@ const VIC3 = registerGfxStyle({
       uVicDepth: [t.ao, t.hypso, t.biomeTint, t.lightWarm],
       uVicPeak: [t.rockWash, t.snowWash, t.rockDesat, t.snowLum],
       uVicCoast: [t.beachW, t.beach, t.lipW, t.lip],
+      uVicRelief: [t.ridge, t.ridgeHill, t.ridgePlain, t.gully],
+      uVicRelief2: [t.ridgeCell, t.slopeDark, t.ridgeWarp, t.paper],
+      uVicTone: [t.lightDrop, t.shoulder],
+    };
+  },
+  /**
+   * Province sınırı düz ince mürekkep (konsept): kesik çizgi gölgeli
+   * kabartmanın ince sırtlarıyla karışıp tırtıl gibi okunuyordu; düz ve ince
+   * bir hat araziyi kesmeden ayırır. Altında çok soluk bir omuz: çizgi kâğıda
+   * sinmiş durur. Ülke sınırı klasik kalemde kalır (tek baskın hat).
+   */
+  lines(mode, scale, far) {
+    if (!TUNE.provinceInk) return null;
+    const z = far ? 0 : Math.max(0, Math.min(1, (scale - 0.45) / 1.6));
+    const w = far ? 0.95 : 0.9 + 0.4 * z;
+    const a = far ? 0.46 : 0.5 + 0.12 * z;
+    return {
+      province: [
+        { w: w + 1.6, color: 'rgba(14, 16, 14, 0.07)' },
+        { w, color: `rgba(24, 24, 19, ${a.toFixed(3)})` },
+      ],
     };
   },
   hexData: (world) => vicHexData(world),

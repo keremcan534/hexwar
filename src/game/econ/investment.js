@@ -99,6 +99,24 @@ export function weeklyInvestment(nation) {
 }
 
 /**
+ * KALKINMA ÖNCELİĞİ (Kerem 2026-11-28: "development'ın auto olup olmaması bir şeyi fark
+ * ettirmiyor"). Fon her hafta kademeyi kendisi alır; oyuncunun state state sıra seçtiği
+ * ekran kalktı, yerine ulus başına tek politika. YZ ulusları 'balanced'da kalır: kural
+ * değişmez, determinizm tabanı aynı.
+ *   balanced — kazanç ÷ bedel en yüksek (eski kural)
+ *   output   — kazancı en büyük (büyük, kalabalık state'ler önce; pahalı da olsa)
+ *   poorest  — kalkınması en geride kalan önce (eşitlikte kazanç ÷ bedel)
+ *   cores    — yalnız çekirdek state'ler (fethedilen topraklara fon gitmez)
+ */
+export const DEV_PRIORITIES = ['balanced', 'output', 'poorest', 'cores'];
+
+function priorityScore(priority, gain, cost, province) {
+  if (priority === 'output') return gain;
+  if (priority === 'poorest') return -(province.econ?.development ?? 1) * 1e6 + gain / cost;
+  return gain / cost;
+}
+
+/**
  * Fonun gideceği state. Develop odaklı uygun state varsa yalnız onlar
  * arasından, yoksa bütün uygun state'lerden: ufkun (fon ya da INVEST.horizon
  * haftalık yatırım) içinde alınabilenlerin en yüksek kazanç ÷ bedeli; hiçbiri
@@ -109,6 +127,7 @@ export function investmentTarget(world, nation) {
   const cap = developmentCap(nation);
   const factors = outputFactors(nation);
   const budget = Math.max(nation.fund ?? 0, INVEST.horizon * weeklyInvestment(nation));
+  const priority = DEV_PRIORITIES.includes(nation.devPriority) ? nation.devPriority : 'balanced';
   let focusOnly = false;
   for (const province of world.provinces ?? []) {
     if (province.econ?.focus === 'develop' && eligible(province, nation.id, cap)) {
@@ -123,13 +142,14 @@ export function investmentTarget(world, nation) {
   for (const province of world.provinces ?? []) {
     if (!eligible(province, nation.id, cap)) continue;
     if (focusOnly && province.econ.focus !== 'develop') continue;
+    if (priority === 'cores' && province.econ.core === false) continue;
     const cost = levelCost(province);
     if (cost < cheapestCost - 1e-9) {
       cheapest = province;
       cheapestCost = cost;
     }
     if (cost > budget) continue;
-    const score = levelGain(world, nation, province, factors) / cost;
+    const score = priorityScore(priority, levelGain(world, nation, province, factors), cost, province);
     if (score > bestScore + 1e-12) {
       best = province;
       bestScore = score;

@@ -20,10 +20,11 @@ import { nationManpower } from '../../src/game/recruitment.js';
 import { regimentCount, soldiersOf } from '../../src/game/units.js';
 import { atWar } from '../../src/game/diplomacy.js';
 import { fundFloor } from '../../src/game/econ/investment.js';
-import { applyDefaultDelegation } from '../../src/game/delegation.js';
+import { ALL_TAB_AREAS, applyDefaultDelegation } from '../../src/game/delegation.js';
 import { EVENT_CARDS, resolveCard } from '../../src/game/eventCards.js';
 import { DIP_AI, DIP_ARM_IDS } from '../../src/game/dipDefs.js';
 import { POLICY_AI, POLICY_ARM_IDS } from '../../src/game/policyDefs.js';
+import { PROGRAMME_AI, PROGRAMME_ARM_IDS } from '../../src/game/programmeDefs.js';
 import { LEADER_TEST, TRAITS } from '../../src/game/leaderDefs.js';
 import { trespasses } from '../../src/game/withdrawal.js';
 
@@ -65,6 +66,22 @@ import { trespasses } from '../../src/game/withdrawal.js';
       if (!POLICY_ARM_IDS.includes(id)) throw new Error(`POLICY_ARMS: bilinmeyen kol "${id}" (${POLICY_ARM_IDS.join(', ')})`);
     }
     for (const id of POLICY_ARM_IDS) POLICY_AI[id] = on.has(id);
+  }
+}
+
+/**
+ * PARTİ PROGRAMI KOLLARI (TASARIM §20): `PROGRAMME_ARMS=all` (varsayılan) · `none` ·
+ * virgüllü bölüm listesi (conservative, liberal, nationalist, socialist). Kapalı
+ * bölümün partisi yetki kazanmaz; `none` ağaçtan önceki dünyadır (bayt bayt).
+ */
+{
+  const arms = (process.env.PROGRAMME_ARMS ?? 'all').trim();
+  if (arms && arms !== 'all') {
+    const on = new Set(arms === 'none' ? [] : arms.split(',').map((id) => id.trim()));
+    for (const id of on) {
+      if (!PROGRAMME_ARM_IDS.includes(id)) throw new Error(`PROGRAMME_ARMS: bilinmeyen kol "${id}" (${PROGRAMME_ARM_IDS.join(', ')})`);
+    }
+    for (const id of PROGRAMME_ARM_IDS) PROGRAMME_AI[id] = on.has(id);
   }
 }
 
@@ -163,7 +180,7 @@ export function passivePlayer(game) {
   const world = game.world;
   const player = world.nations[world.playerNation];
   game.turns.playerNation = player.id;
-  applyDefaultDelegation(player, world.turn ?? 1);
+  applyDefaultDelegation(player, world.turn ?? 1, ALL_TAB_AREAS);
   const afterWeek = () => {
     if (!player.alive) return;
     for (const entry of [...(player.cards?.pending ?? [])]) {

@@ -163,7 +163,9 @@ async function run(ms, speed = 8) {
 async function weeks(n) { return ev(`(() => { for (let i = 0; i < ${n}; i++) game.endTurn(); return game.world.turn; })()`); }
 
 async function boot() {
-  await send('Page.navigate', { url: `${SERVER}/?seed=${encodeURIComponent(SEED)}${QUERY}` });
+  // boot=fast: açılış introsu ve yükleme perdeleri yok (ui/boot.js); ekran görüntüleri perdeyi
+  // yakalamasın. Açılışın kendisini sınayan planlar --no-boot ile kendi gezinir.
+  await send('Page.navigate', { url: `${SERVER}/?seed=${encodeURIComponent(SEED)}&boot=fast${QUERY}` });
   await waitFor('window.game && game.world && document.querySelector("#nation-picker")', 60000);
   await sleep(300);
   // Önerilen ülkeyle oyna (picker'ın kendi düğmesi).
@@ -173,7 +175,7 @@ async function boot() {
 }
 
 const hx = {
-  W, H, SEED, OUT, PORT, ev, waitFor, key, click, clickSel, hover, mouse, shot, inject, run, weeks, sleep, send,
+  W, H, SEED, OUT, PORT, SERVER, ev, waitFor, key, click, clickSel, hover, mouse, shot, inject, run, weeks, sleep, send,
   consoleLog, listeners,
   probes: resolve(import.meta.dirname),
 };

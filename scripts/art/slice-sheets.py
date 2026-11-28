@@ -36,6 +36,21 @@ SHEETS = [
     ('tech/teknoloji-sanayi-altyapi.webp', 'assets/tech-flat', '5x4', 256, 'electric_motors,assembly_line,mass_production,machine_tools,flow_production,electric_steel,refined_petroleum,industrial_chemistry,light_alloys,synthetic_fuel,trunk_lines,motor_lorries,paved_highways,electrified_railways,motorised_logistics,steam_threshers,agricultural_colleges,tractors,hybrid_crops,mechanised_agriculture'),
     ('tech/teknoloji-ordu.webp', 'assets/tech-flat', '4x4', 256, 'fire_and_movement,trench_warfare,infiltration_tactics,combined_arms,mobile_warfare,smokeless_powder,light_machine_guns,landships,light_tanks,medium_tanks,observation_balloons,military_aviation,fighter_aircraft,metal_airframes,close_air_support,monoplane_fighters'),
     ('tech/teknoloji-donanma-toplum.webp', 'assets/tech-flat', '5x4', 256, 'pre_dreadnoughts,dreadnoughts,submarines,aircraft_carriers,radar,blue_water_doctrine,fire_control,convoy_system,naval_aviation,carrier_task_forces,social_insurance,total_mobilisation,propaganda_ministry,planned_economy,welfare_state,wireless_telegraphy,research_laboratories,mass_higher_education,electronics,nuclear_physics'),
+    # Harita işaretleri 2026-11-28'den beri Blender'da pişer (BAKED): bu sayfadan yalnız oyunda
+    # kullanılmayan kale ve rozet yazılır.
+    # §20 parti programı (2026-11-28, Codex gpt-6.2-sol): bölüm başına 12 düğüm, düğüm sırası
+    # programmeDefs.js ile aynı; amblem sayfası dört bölüm, sekme ağacı ve yetki sandığı.
+    # Kabartma ve parti rengi emaye: scripts/art/emboss-icons.py (assets/programme).
+    ('program/program-muhafazakar.webp', 'assets/incoming/dilim-ham/programme', '4x3', 256,
+     'royal_chancery,established_church,officer_caste,old_families,gendarmerie,fortress_doctrine,concert_of_powers,imperial_schools,loyal_regiments,landed_estates,crown_council,old_order'),
+    ('program/program-liberal.webp', 'assets/incoming/dilim-ham/programme', '4x3', 256,
+     'joint_stock,free_press,free_ports,stock_exchange,public_libraries,commercial_treaties,engineering_colleges,universities_act,open_immigration,industrial_charter,bill_of_rights,age_of_progress'),
+    ('program/program-milliyetci.webp', 'assets/incoming/dilim-ham/programme', '4x3', 256,
+     'general_staff,patriotic_leagues,state_arsenals,drill_regulations,national_service,strategic_railways,storm_doctrine,one_people,naval_league,armoured_fist,unbroken_will,nation_in_arms'),
+    ('program/program-sosyalist.webp', 'assets/incoming/dilim-ham/programme', '4x3', 256,
+     'trade_unions,peoples_kitchens,state_workshops,workers_councils,public_health,planning_bureau,popular_front,free_schools,nationalised_mines,five_year_plan,social_insurance,commonwealth'),
+    ('program/program-amblem.webp', 'assets/incoming/dilim-ham/programme', '3x2', 256,
+     'sec_conservative,sec_liberal,sec_nationalist,sec_socialist,tab_programme,mandate'),
     ('harita/harita-isaretleri.webp', 'assets/icons/map-marks', '4x2', 256,
      'province,capital,city,port,fortress,badge,rally,encircled'),
     ('harita/birlik-levhalari.webp', 'assets/icons/map-plates', '3x2', 320,
@@ -47,6 +62,13 @@ SHEETS = [
     ('arayuz/denetimler.webp', 'assets/ui/parts', '', 1100,
      'toggle_off,toggle_on,check_off,check_on,slider_groove,slider_knob,dropdown,scroll_thumb,radio_off,radio_on'),
 ]
+
+# Blender'da pişenler (scripts/art/bake_icons.py, 2026-11-28): sayfa yeniden dilimlenirse
+# üzerlerine yazılmaz. ChatGPT sayfalarından gelen eşleri her ikonda ayrı ışık taşıyordu.
+BAKED = {f'assets/icons/{n}' for n in (
+    'map-marks/province', 'map-marks/capital', 'map-marks/city', 'map-marks/port',
+    'map-marks/rally', 'map-marks/encircled')}
+
 
 # Kendi çözünürlüğünde kalan sayfalar (9 dilim ve çubuk: ikon boyuna büyütülürse kenar bulanır,
 # 72 px'lik lamba 1000 px olur). 'native' = macenta ayrıştırma + bileşen, okuma sırası satır
@@ -62,6 +84,18 @@ NATIVE = [
     ('arayuz/bos-durum-gravur.webp', 'assets/ui/vignette', 'engrave3x2', 'peace,ledger,harbour,accord,drill,waiting'),
     # §28 (2026-11-25, Codex): diplomasi masasının kart gravürleri ve harita süsü.
     ('arayuz/diplomasi-gravur.webp', 'assets/ui/vignette', 'engrave3x2', 'flags,globe,treaty,compass,dividers,dispatch'),
+    # §29-30 (2026-11-28, Codex): savaş odasının (ui/warDetail.js) ve olay kartının
+    # (ui/eventCard.js) dönem fotoğrafları (olaylar 2x2, siyah oluk). Arayüz PARÇALARI
+    # (çubuk, ibre, madalyon, mühür, tuş, levha) üretilmiş resim değil Blender modelidir:
+    # scripts/art/bake_war_ui.py (Kerem: "arayüzdeki yapay zekalığı söküp atmamız gerekli").
+    ('arayuz/savas-fotograf.webp', 'assets/ui/war', 'photo', 'battlefield'),
+    ('arayuz/olay-fotograf-1.webp', 'assets/ui/event', 'photo2x2', 'harvest,strike,hospital,workshop'),
+    ('arayuz/olay-fotograf-2.webp', 'assets/ui/event', 'photo2x2', 'crowd,cabinet,troop_train,emigrants'),
+    # §31 (2026-11-29, Codex): fotoğraf gerçekliğinde döner sayaç saat (Kerem: Blender saati
+    # "hiç beğenmedim uyumsuz"; kriz küresiyle aynı dil). Taban levha (pencereler, kol yuvaları,
+    # şalter yuvası, düğme yuvaları boş) + oynayan parçalar.
+    ('arayuz/saat-foto-taban.webp', 'assets/ui/clock3', 'native', 'plate'),
+    ('arayuz/saat-foto-parca.webp', 'assets/ui/clock3', 'native', 'lever_up,lever_down,toggle_up,toggle_down,btn_plus,btn_minus'),
 ]
 
 
@@ -132,6 +166,29 @@ def slice_engrave(src, out_dir, names, cols=3, rows=2, size=256):
         print('  ', name, out.size)
 
 
+def slice_photos(src, out_dir, names, cols=1, rows=1, width=960):
+    """Dönem fotoğrafları: eşit hücre, siyah oluk ve kenar payı kırpılır (parlaklık > 0.1 ilk
+    sütun/satır), genişlik `width`a iner. Saydamlık yok: fotoğraf kartın zeminidir."""
+    import numpy as np
+    im = Image.open(src).convert('RGB')
+    w, h = im.size
+    names = names.split(',')
+    os.makedirs(out_dir, exist_ok=True)
+    for i, name in enumerate(names):
+        cx, cy = i % cols, i // cols
+        cell = im.crop((cx * w // cols, cy * h // rows, (cx + 1) * w // cols, (cy + 1) * h // rows))
+        if cols * rows > 1:
+            lum = np.asarray(cell).max(axis=2) / 255.0
+            rows_on = np.nonzero((lum > 0.1).mean(axis=1) > 0.5)[0]
+            cols_on = np.nonzero((lum > 0.1).mean(axis=0) > 0.5)[0]
+            # Fotoğrafın kendi kenar aşınması da kalksın: 4 px içeriden.
+            cell = cell.crop((cols_on[0] + 4, rows_on[0] + 4, cols_on[-1] - 3, rows_on[-1] - 3))
+        if cell.width > width:
+            cell = cell.resize((width, round(cell.height * width / cell.width)), Image.LANCZOS)
+        cell.save(os.path.join(out_dir, f'{name}.webp'), quality=86, method=6)
+        print('  ', name, cell.size)
+
+
 def slice_magenta(src, out_dir, grid, size, names):
     tmp = tempfile.mkdtemp(prefix='dilim-')
     png = os.path.join(tmp, 'sheet.png')
@@ -148,6 +205,9 @@ def slice_magenta(src, out_dir, grid, size, names):
     print(os.path.basename(src), found[0] if found else log.stdout[-300:])
     os.makedirs(out_dir, exist_ok=True)
     for name in names.split(','):
+        if os.path.relpath(os.path.join(out_dir, name), ROOT).replace(os.sep, '/') in BAKED:
+            print('  Blender pişirir, atlandı:', name)
+            continue
         p = os.path.join(tmp, name + '.png')
         if not os.path.exists(p):
             print('  EKSIK', name)
@@ -279,6 +339,9 @@ if __name__ == '__main__':
         print(src)
         if mode == 'native':
             slice_native(os.path.join(INC, src), os.path.join(ROOT, out), names)
+        elif mode.startswith('photo'):
+            grid = (2, 2) if mode == 'photo2x2' else (1, 1)
+            slice_photos(os.path.join(INC, src), os.path.join(ROOT, out), names, *grid, width=960 if grid[0] > 1 else 1400)
         else:
             slice_engrave(os.path.join(INC, src), os.path.join(ROOT, out), names)
     if not only:

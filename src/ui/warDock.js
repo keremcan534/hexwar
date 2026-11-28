@@ -11,13 +11,14 @@
 // Kutular sabit sırada ve sabit boyda durur: haftalık yeniden yazımda hiçbir
 // kutu yer değiştirmez ya da boy değiştirmez (arayüz oynamaz kuralı).
 
-import { warOverview } from '../game/warView.js';
+import { warOverview, worldConflicts } from '../game/warView.js';
 import { formatPopulation } from '../game/economy.js';
 import { hydrateFlags } from '../render/flagWave.js';
 import { glyph } from './icons/glyphs.js';
 import { esc, tipAttr } from './kit.js';
 import { refreshTooltipsWithin } from './tooltip.js';
-import { conflictDetailHtml, conflictFocusTile, scoreBarHtml } from './warDetail.js';
+import { conflictDetailHtml, conflictFocusTile, mountConflictDetail, scoreBarHtml } from './warDetail.js';
+import { recordBattle, resetWarRecord, sampleConflicts } from './warRecord.js';
 import { localRect, viewport } from './uiScale.js';
 
 /**
@@ -37,7 +38,7 @@ const STORE_KEY = 'hexwar.warDock.collapsed';
 export class WarDock {
   /**
    * @param {object} game
-   * @param {{ openTalks(id), openDossier(id), openScreen(name) }} nav ekran
+   * @param {{ openTalks(id), openDossier(id), openScreen(name), closeScreen() }} nav ekran
    *   açıcıları (HUD verir; panel ekran sınıfını tanımaz)
    */
   constructor(game, nav) {
@@ -51,6 +52,31 @@ export class WarDock {
     this.root.setAttribute('aria-label', 'Wars');
     document.body.appendChild(this.root);
     this.root.addEventListener('click', (event) => this.onClick(event));
+    // SAVAŞ ODASI (ui/warDetail.js): panelin yanındaki dar kart değil, haritanın ve
+    // ekranların üstünde açılan pencere. Diplomasi masası da belgenin 'war-room' olayıyla buradan açar.
+    this.room = document.createElement('div');
+    this.room.className = 'war-room-layer';
+    this.room.hidden = true;
+    document.body.appendChild(this.room);
+    this.room.addEventListener('click', (event) => {
+      // Pencerenin dışı (perde) kapatır.
+      if (event.target === this.room) this.closeDetail();
+      else this.onClick(event);
+    });
+    this.roomHtml = '';
+    // Olay oyunun değil arayüzün: game.js olay listesine girmez (simülasyon katmanı).
+    document.addEventListener('war-room', (event) => {
+      this.openKey = event.detail || null;
+      this.refresh(true);
+    });
+    // Eğri ve muharebe defteri yalnız arayüzün belleğidir (ui/warRecord.js).
+    game.on?.('battles', (battle) => recordBattle(game.world, battle, game.world?.turn ?? 0));
+    game.on?.('turn', () => sampleConflicts(game.world, game.world?.turn ?? 0));
+    game.on?.('world', () => {
+      resetWarRecord();
+      this.openKey = null;
+    });
+    sampleConflicts(game.world, game.world?.turn ?? 0);
     this.last = '';
     this.bottom = -1;
     // Ekran kapanınca panel yeniden görünür (0 → gerçek boy): içerik o arada
@@ -99,9 +125,11 @@ export class WarDock {
     }
     const look = event.target.closest('[data-cd-look]');
     if (look) {
-      const c = (warOverview(this.game.world, this.game.turns?.playerNation, this.game.world.turn ?? 0).world.conflicts ?? [])
-        .find((x) => x.key === look.dataset.cdLook);
+      const c = worldConflicts(this.game.world, -1, this.game.world.turn ?? 0).find((x) => x.key === look.dataset.cdLook);
       const tile = conflictFocusTile(this.game.world, c);
+      this.closeDetail();
+      // Ekran açıksa önce kapanır: kamera haritada kalsın.
+      this.nav.closeScreen?.();
       if (tile) this.game.focusTile?.(tile);
       return;
     }
@@ -144,7 +172,10 @@ export class WarDock {
     const me = this.game.turns?.playerNation;
     const view = warOverview(world, me, world.turn ?? 0);
     const html = this.html(view, me);
-    if (!force && html === this.last) return;
+    if (!force && html === this.last) {
+      this.renderRoom(world);
+      return;
+    }
     this.last = html;
     // Bayrak kapları el değiştirir, yeniden kurulmaz: kutu her hafta (sayılar değişince) baştan
     // yazılıyordu ve her armanın tuvali yeniden pişiyordu (profil: 8x akarken hafta başına ~80 ms,
@@ -166,7 +197,7 @@ export class WarDock {
     }
     hydrateFlags(this.root, world.nations);
     refreshTooltipsWithin(this.root);
-    this.placeDetail();
+    this.renderRoom(world);
     this.measure();
   }
 
@@ -219,33 +250,43 @@ export class WarDock {
         <small class="wd-meta"><span class="wd-loss">${loss(w.lossesOurs)}</span> / <span class="wd-kill">${loss(w.lossesTheirs)}</span> · ${w.weeks}w · ${glyph('flag', 'ctl')} ${w.holdTheirs}/${w.holdOurs}${exhaustionTag(this.game.world.nations[w.enemyId])}${offered ? ' · <span class="wd-offer">offer</span>' : ''}</small>
       </button>`;
     }).join('');
-    return `${head}<div class="wd-list">${crises}${wars}${this.worldHtml(conflicts, count + view.crises.length > 0)}</div>${this.detailHtml(conflicts)}`;
+    return `${head}<div class="wd-list">${crises}${wars}${this.worldHtml(conflicts, count + view.crises.length > 0)}</div>`;
   }
 
-  /** Seçili çatışmanın kartı; savaş bittiyse kart kendiliğinden kapanır. */
-  detailHtml(conflicts) {
-    const c = this.openKey ? conflicts.find((x) => x.key === this.openKey) : null;
+  /**
+   * Savaş odası: seçili çatışma (oyuncununki dahil, bkz. warView.worldConflicts −1).
+   * Savaş bittiyse pencere kendiliğinden kapanır. Yalnız içerik değişince yeniden
+   * yazılır; tuvaller (cephe levhası, eğri) her yazımda yeniden çizilir.
+   */
+  renderRoom(world) {
+    const c = this.openKey ? worldConflicts(world, -1, world.turn ?? 0).find((x) => x.key === this.openKey) : null;
     if (!c) {
       this.openKey = null;
-      return '';
+      if (!this.room.hidden) {
+        this.room.hidden = true;
+        this.room.replaceChildren();
+        this.roomHtml = '';
+        document.body.classList.remove('war-room-open');
+      }
+      return;
     }
-    const lead = (id) => esc(this.game.world.nations[id]?.name ?? '?');
-    return `<section class="wd-detail" role="dialog" aria-label="War details">
-        <header class="wd-detail-head"><b>${lead(c.lead[0])} <i>vs</i> ${lead(c.lead[1])}</b>
+    const lead = (id) => esc(world.nations[id]?.name ?? '?');
+    const html = `<section class="war-room" role="dialog" aria-label="War details">
+        <header class="war-room-head"><h3>${lead(c.lead[0])} <i>vs</i> ${lead(c.lead[1])}</h3>
           <button type="button" class="wd-detail-x" data-cd-close aria-label="Close"${tipAttr({ text: 'Close (Esc)' })}>${glyph('close', 'ctl')}</button></header>
-        ${conflictDetailHtml(this.game.world, c, { close: false })}
+        ${conflictDetailHtml(world, c, { close: true })}
       </section>`;
-  }
-
-  /** Kart tıklanan satırın hizasına oturur, ekrandan taşmaz. */
-  placeDetail() {
-    const card = this.root.querySelector('.wd-detail');
-    if (!card) return;
-    const row = this.root.querySelector(`[data-wd-conflict="${this.openKey}"]`);
-    const rootTop = localRect(this.root).top;
-    const want = row ? localRect(row).top - rootTop : 0;
-    const room = viewport().h - rootTop - card.offsetHeight - 12;
-    card.style.top = `${Math.max(0, Math.min(want, room))}px`;
+    const opening = this.room.hidden;
+    this.room.hidden = false;
+    document.body.classList.add('war-room-open');
+    if (html === this.roomHtml) return;
+    this.roomHtml = html;
+    this.room.innerHTML = html;
+    if (opening) this.room.classList.add('is-opening');
+    else this.room.classList.remove('is-opening');
+    hydrateFlags(this.room, world.nations);
+    refreshTooltipsWithin(this.room);
+    mountConflictDetail(this.room, world, c, world.turn ?? 0);
   }
 
   /**

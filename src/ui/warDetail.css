@@ -1,0 +1,374 @@
+/* SAVAŞ ODASI (ui/warDetail.js gövdesi, ui/warDock.js penceresi) — 2026-11-28.
+   Malzeme resimdir: başlık dönem fotoğrafı (assets/ui/war/battlefield.webp), cephe
+   çubuğu, terazi ibresi ve madalyonlar Blender'da pişmiş pirinç (scripts/art/
+   bake_war_ui.py), cephe levhası parşömene çizilen tuval. Pencere ekrana YERLEŞİMLE
+   sığar: hiçbir kutu kendi içinde kaymaz (Kerem: "daracık alan, sinir bozucu"). */
+
+.war-room-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 17;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 7, 9, 0.62);
+}
+.war-room-layer[hidden] { display: none; }
+
+.war-room {
+  --wr-a: #b8402c;
+  --wr-b: #4a7fb4;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1240px, calc(100vw / var(--ui) - 56px));
+  height: min(880px, calc(100vh / var(--ui) - 48px));
+  border-image: var(--sk-cerceve-kucuk);
+  background-color: var(--sk-doku-renk, #161e23);
+  background-image: var(--sk-doku, none);
+  background-size: 512px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7);
+  color: var(--text);
+}
+.war-room-layer.is-opening .war-room { animation: wr-open 0.32s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+@keyframes wr-open {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+/* Tepede kılıç arması (savaş paneliyle aynı süs). */
+.war-room::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 4;
+  height: 44px;
+  aspect-ratio: 400 / 128;
+  transform: translate(-50%, -58%);
+  background: url("../../assets/ui/crest/sabres.webp") center / contain no-repeat;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7));
+  pointer-events: none;
+}
+.war-room-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px 8px 18px;
+  border-bottom: 1px solid rgba(174, 139, 74, 0.35);
+}
+.war-room-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--gold-bright);
+  font: 600 17px var(--font-display);
+  letter-spacing: 0.16em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.war-room-head h3 i { color: var(--text-mute); font-style: italic; font-weight: 400; letter-spacing: 0.04em; text-transform: none; }
+.war-room .wd-detail-x { width: 26px; height: 26px; }
+
+.wr {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0;
+}
+
+/* --- Kahraman bandı: fotoğraf, iki sancak, ortada pirinç terazi ----------------- */
+.wr-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 430px) minmax(0, 1fr);
+  align-items: end;
+  gap: 18px;
+  height: 214px;
+  padding: 0 22px 14px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(10, 14, 16, 0.1) 0%, rgba(10, 14, 16, 0.25) 45%, rgba(12, 17, 20, 0.94) 100%),
+    url("../../assets/ui/war/battlefield.webp") center 58% / cover no-repeat;
+  border-bottom: 1px solid rgba(174, 139, 74, 0.45);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+}
+.wr-side {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 16px;
+  min-width: 0;
+}
+.wr-b { grid-template-columns: minmax(0, 1fr) auto; }
+.wr-b .wr-banner { order: 2; }
+.wr-b .wr-who { order: 1; align-items: flex-end; text-align: right; }
+/* Sancak gönderde: kumaş flagWave'de dalgalanır; savunanınki aynadır (karşı karşıya). */
+.wr-banner {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 138px;
+  height: 92px;
+  margin: 0 0 40px 10px;
+  filter: drop-shadow(8px 10px 8px rgba(0, 0, 0, 0.55));
+}
+.wr-banner canvas { display: block; }
+.wr-b .wr-banner { margin: 0 10px 40px 0; transform: scaleX(-1); }
+.wr-pole {
+  position: absolute;
+  left: 4px;
+  bottom: 0;
+  z-index: 2;
+  width: 6px;
+  height: 178px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #4a3818, #c9a35a 40%, #f1d99c 55%, #7a5d2c);
+  box-shadow: 2px 0 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.wr-pole::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, #f6e2aa, #b58b42 55%, #5a4220);
+}
+.wr-b .wr-pole { left: auto; right: 4px; }
+.wr-who { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.wr-role { color: var(--text-mute); font: 600 11px var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; }
+.wr-name {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: #f1e6c8;
+  font: 600 24px/1.05 var(--font-display);
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  cursor: var(--cur-pointer);
+}
+.wr-name:hover { color: var(--gold-bright); }
+.wr-allies { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 18px; }
+.wr-allies small { color: var(--text-mute); font-size: 11px; font-style: italic; }
+.wr-ally { padding: 0; border: 0; background: none; cursor: var(--cur-pointer); }
+.wr-ally .flag { display: block; width: 24px; height: 16px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7); }
+.wr-ally:hover .flag { box-shadow: 0 0 0 1px var(--gold); }
+.wr-exh { display: grid; grid-template-columns: auto 110px auto; align-items: center; gap: 7px; font-size: 11px; color: var(--text-dim); }
+.wr-b .wr-exh { grid-template-columns: auto 110px auto; }
+.wr-exh span:first-child { letter-spacing: 0.08em; text-transform: uppercase; }
+.wr-exh b { color: var(--text); font-variant-numeric: tabular-nums; }
+.wr-exh-bar { height: 6px; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 1px rgba(150, 118, 62, 0.55); }
+.wr-exh-bar i { display: block; height: 100%; background: linear-gradient(180deg, #c76a3c, #7d3018); }
+
+/* Terazi: dökme pirinç çubuk, iki tarafın mürekkebi, ibre sınırda. */
+.wr-scale { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-bottom: 2px; }
+.wr-kicker { color: var(--gold); font: 600 12px var(--font-display); letter-spacing: 0.32em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+.wr-num {
+  color: #f3e5bf;
+  font: 500 52px/0.95 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.85), 0 3px 10px rgba(0, 0, 0, 0.75);
+}
+.wr-num.sa { color: #f0b4a2; }
+.wr-num.sb { color: #b5d0ec; }
+.wr-rail {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1400 / 175;
+  margin-top: 16px;
+  background: url("../../assets/ui/war/rail.webp") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.6));
+}
+/* Oluk: resimdeki çelik kanalın içi (uç başlıkları ve perçin bandı dışarıda kalır). */
+.wr-fill {
+  position: absolute;
+  left: 12.9%;
+  right: 12.9%;
+  top: 35%;
+  bottom: 35%;
+  display: flex;
+  overflow: hidden;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.7);
+}
+.wr-fill i { display: block; height: 100%; }
+.wr-fa { background: linear-gradient(180deg, #b8503a, #7c2516 60%, #5a1a10); }
+.wr-fb { background: linear-gradient(180deg, #5b8cc0, #2d5a86 60%, #1d3d5e); }
+.wr-ptr {
+  position: absolute;
+  top: -44%;
+  width: 16%;
+  height: 136%;
+  margin-left: -8%;
+  background: url("../../assets/ui/war/pointer.webp") center top / contain no-repeat;
+  filter: drop-shadow(1px 3px 2px rgba(0, 0, 0, 0.65));
+  pointer-events: none;
+  transition: left 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+/* İbre oluğun içinde hareket eder: ölçek 0-100 çubuğun iç payına çevrilir. */
+.wr-rail .wr-ptr { left: calc(12.9% + (100% - 25.8%) * var(--at, 0.5)); }
+.wr-lead { color: var(--text-dim); font-size: 12px; text-shadow: 0 1px 3px #000; }
+
+/* --- Gövde: levha, madalyonlar, eğri, muharebeler, işgal ----------------------- */
+.wr-body {
+  display: grid;
+  flex: 1;
+  grid-template-areas:
+    "map medals"
+    "map chart"
+    "battles held";
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px 14px;
+  min-height: 0;
+  padding: 12px 16px 6px;
+}
+.wr-sec { position: relative; min-width: 0; min-height: 0; }
+.wr-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  color: var(--gold);
+  font: 600 13px var(--font-display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.wr-h small { color: var(--text-mute); font: 400 11.5px var(--font-ui); letter-spacing: 0; text-transform: none; }
+.wr-map { grid-area: map; display: flex; flex-direction: column; }
+.wr-map-cv {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  box-shadow: 0 0 0 1px #000, 0 0 0 2px rgba(150, 118, 62, 0.8), 0 6px 16px rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+.wr-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 2px 0; color: var(--text-dim); font-size: 11.5px; }
+.wr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.wr-legend i { display: inline-block; width: 16px; height: 10px; border: 1px solid rgba(0, 0, 0, 0.6); }
+.wr-legend .sa i { background: #b5654e; }
+.wr-legend .sb i { background: #6f8eae; }
+.wr-legend .occ i { background: repeating-linear-gradient(-45deg, #9c2a1c 0 2px, #d8c49a 2px 5px); }
+.wr-legend .line i { height: 0; border: 0; border-top: 3px solid #5c160c; box-shadow: 0 0 0 1px rgba(240, 226, 192, 0.6); }
+.wr-legend .bt i { width: 14px; height: 14px; border: 0; background: url("../../assets/icons/ui-art/swords.webp") center / contain no-repeat; }
+
+.wr-medals {
+  grid-area: medals;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 8px 9px;
+  background: rgba(4, 7, 9, 0.5);
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(150, 118, 62, 0.45);
+}
+.wr-medal { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; }
+.wr-medal img { width: 56px; height: 56px; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.6)); }
+.wr-mv { display: flex; align-items: baseline; gap: 4px; color: #f1e6c8; font: 600 16px var(--font-display); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.wr-mv i { color: var(--text-mute); font-style: normal; font-size: 12px; }
+.wr-va { color: #eda592; }
+.wr-vb { color: #a6c6e8; }
+.wr-medal small { color: var(--text-mute); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
+
+.wr-chart { grid-area: chart; display: flex; flex-direction: column; }
+.wr-chart-cv {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background: rgba(4, 7, 9, 0.5);
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(150, 118, 62, 0.45);
+}
+
+.wr-battles { grid-area: battles; }
+.wr-battle {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 9px;
+  padding: 4px 6px;
+  border-bottom: 1px solid rgba(186, 160, 100, 0.12);
+}
+.wr-battle img { grid-row: span 2; width: 24px; height: 24px; }
+.wr-battle b { overflow: hidden; color: var(--text); font: 600 14px var(--font-display); text-overflow: ellipsis; white-space: nowrap; }
+.wr-battle small { grid-column: 2; color: var(--text-mute); font-size: 11px; }
+.wr-bside { display: flex; gap: 3px; grid-row: span 2; }
+.wr-bside .flag { display: block; width: 20px; height: 14px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7); }
+.wr-res { grid-row: span 2; color: var(--text-dim); font-size: 11.5px; font-style: italic; text-align: right; white-space: nowrap; }
+.wr-res.s0 { color: #eda592; }
+.wr-res.s1 { color: #a6c6e8; }
+.wr-battle.live b { color: #f1d9a0; }
+.wr-battle.live .wr-res { color: #e9b56a; font-style: normal; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.wr-empty { display: flex; align-items: center; gap: 10px; margin: 4px 0; color: var(--text-mute); font-size: 12.5px; font-style: italic; }
+.wr-vig { flex: none; width: 54px; height: 40px; background: url("../../assets/ui/vignette/drill.webp") center / contain no-repeat; opacity: 0.55; }
+
+.wr-held { grid-area: held; }
+.wr-plates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+/* Pirinç isim levhası (Blender): ad levhanın koyu iç yüzüne kazılı. */
+.wr-plate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 12px;
+  border-image: url("../../assets/ui/event/name_plate.webp") 40 46 fill / 9px 11px / 0 stretch;
+  color: #1e1406;
+}
+.wr-plate .flag { display: block; width: 20px; height: 14px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.wr-plate b { overflow: hidden; font: 700 13px var(--font-display); letter-spacing: 0.04em; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(255, 236, 190, 0.35); white-space: nowrap; }
+.wr-plate small { font: 600 11px var(--font-ui); opacity: 0.8; }
+.wr-more { grid-column: 1 / -1; color: var(--text-mute); font-size: 11.5px; font-style: italic; }
+
+.wr-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 16px 12px;
+}
+.wr-foot > p, .wr-foot > span { flex: 1; margin: 0; }
+.wr-fronts { display: flex; flex-wrap: wrap; gap: 6px; }
+.wr-front { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid rgba(186, 160, 100, 0.25); background: rgba(0, 0, 0, 0.3); font-size: 11.5px; }
+.wr-front .flag { display: block; width: 20px; height: 14px; }
+.wr-front i { color: var(--text-mute); font-size: 11px; }
+.wr-front em { color: var(--gold-bright); font-style: normal; font-weight: 700; }
+.wr-foot .cd-why { color: var(--text-dim); font-size: 12px; font-style: italic; }
+.wr-foot .cd-acts { display: flex; gap: 8px; }
+
+/* Alçak pencere (1366×768, 125% dizüstü): band ve madalyonlar sıkılaşır, levha esner. */
+@media (max-height: 900px) {
+  .war-room { height: calc(100vh / var(--ui) - 36px); }
+  .wr-hero { height: 184px; padding-bottom: 10px; }
+  .wr-banner { width: 120px; height: 80px; margin-bottom: 34px; }
+  .wr-pole { height: 154px; }
+  .wr-num { font-size: 44px; }
+  .wr-name { font-size: 22px; }
+  .wr-medal img { width: 46px; height: 46px; }
+  .wr-body { gap: 9px 12px; padding-top: 9px; }
+  .wr-battle { padding: 2px 6px; }
+}
+@media (max-height: 800px) {
+  .wr-hero { height: 188px; }
+  .wr-side { gap: 24px; }
+  .wr-banner { width: 108px; height: 72px; margin-bottom: 38px; }
+  .wr-pole { height: 136px; }
+  .wr-num { font-size: 38px; }
+  .wr-rail { margin-top: 12px; }
+  .wr-medal small { display: none; }
+  .wr-plate { min-height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .war-room-layer.is-opening .war-room { animation: none; }
+  .wr-ptr { transition: none; }
+}

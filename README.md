@@ -499,6 +499,21 @@ vatandaşlık, eğitim. **Ulusal gündem** duruma uyan üç seçenekten birini
 12-20 haftada somut bir sonuca çevirir; **olay kartları** saati durdurur ve
 seçenek ister; **Büyük X** ana yurdun %80'i toplanınca kurulur.
 
+### Parti programı (F1)
+
+Dört parti tek büyük ağacın dört bölümüdür (TASARIM §20). Hükûmetteki parti
+desteğini haftada **yetkiye** (mandate) çevirir (%40 destekle yılda ~2.3); bir
+yetki o partinin bölümünde bir reform kademesi alır. Bölüm üç sütun × beş
+satırdır, satırlar 4/8/12/16 kademede açılır, okla bağlı düğüm üstündekini tam
+ister. Reform yalnız partisi hükûmetteyken çalışır, iktidar değişince **uyur**
+(kaybolmaz); her bölümün iki **yasalaşmış** düğümü kim yönetirse yönetsin
+çalışır. Etkiler değiştirici toplamına yazılır; YZ ve AUTO kabinesi aynı kapıdan
+(`programme.adoptReform`) kişiliğine göre seçer. Kod: `src/game/programmeDefs.js`
+(ağaç), `src/game/programme.js` (yetki, kademe, YZ, döküm),
+`src/ui/programmeScreen.js`; ikonlar `assets/programme/` (kaynak sayfalar
+`assets/incoming/program/`, `scripts/art/slice-sheets.py` +
+`emboss-icons.py`). Ölçü: `npm run audit:programme` (`-- --world` 160×96).
+
 ### Yönetimi devretme (AUTO)
 
 Yedi alan — ekonomi (hat ağırlıkları, ticaret yasası, kemer sıkma), inşaat,

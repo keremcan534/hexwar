@@ -40,6 +40,14 @@ export const DELEGATION_AREAS = {
     // Hükûmet biçimi kararları devredilmez: rejimi oyuncu seçer.
     desc: 'The cabinet passes laws the situation demands, hires advisors, and settles restless minorities. Regime changes stay yours.',
   },
+  // Parti programı (programme.js, TASARIM §20): F1 sekmesinin anahtarı. Yasalardan
+  // ayrı: yetkiyi kabine harcarsa oyuncu yasaları yine elde tutabilir.
+  programme: {
+    id: 'programme',
+    name: 'Programme',
+    screen: 'programme',
+    desc: 'The cabinet spends the governing party\'s mandate as soon as it has a point: it finishes a reform it has started, follows the nation\'s character (economy, army or administration) and puts the army first in wartime. Which party governs stays yours.',
+  },
   agenda: {
     id: 'agenda',
     name: 'Agenda',
@@ -102,14 +110,20 @@ export function headerAreaOf(screen) {
 }
 
 /**
- * Yeni kampanyada hükûmete devredilmiş BAŞLAYAN alanlar: üst sekme
- * şeridindeki bütün portföyler (Kerem: "barlarımız hepsi otomatikte
- * başlayacak"). DİPLOMASİ BİLEREK DIŞARIDA: sekmesi yok ve devri oyuncu adına
- * savaş ilan eder — ilk haftada habersiz bir savaş başlatmak "kolaylık" değil.
+ * Üst sekme şeridindeki bütün portföyler. DİPLOMASİ BİLEREK DIŞARIDA: sekmesi yok
+ * ve devri oyuncu adına savaş ilan eder. Denetim koşucusu (harness, stats-dashboard)
+ * oyuncuyu bununla yönetir: tabanlar 2026-11-28'den önceki ölçümlerle karşılaştırılabilir kalsın.
  */
-export const DEFAULT_AUTO_AREAS = [
-  'economy', 'trade', 'reforms', 'agenda', 'development', 'recruitment', 'research',
+export const ALL_TAB_AREAS = [
+  'economy', 'trade', 'reforms', 'programme', 'agenda', 'development', 'recruitment', 'research',
 ];
+
+/**
+ * Yeni kampanyada hükûmete devredilmiş BAŞLAYAN alanlar: yalnız araştırma
+ * (Kerem 2026-11-28: "oyun başı research hariç otomatik başlamasın"; önceden
+ * bütün sekmeler AUTO başlıyordu).
+ */
+export const DEFAULT_AUTO_AREAS = ['research'];
 
 /**
  * Devir açıldıktan sonraki koruma süresi. Oyuncunun elle kurduğu ayar bir
@@ -176,10 +190,10 @@ export function setDelegation(game, nation, areaId, on) {
  * haftadan yönetiyor. Zaten devir kaydı olan ulusa dokunulmaz (yüklenen
  * kayıt, oyun içinde yeniden seçilen ulus).
  */
-export function applyDefaultDelegation(nation, turn = 0) {
+export function applyDefaultDelegation(nation, turn = 0, areas = DEFAULT_AUTO_AREAS) {
   if (!nation || nation.delegation) return null;
   const state = ensureDelegation(nation);
-  for (const id of DEFAULT_AUTO_AREAS) {
+  for (const id of areas) {
     state[id] = true;
     state.since[id] = (turn ?? 0) - DELEGATION_WARMUP;
   }
@@ -222,6 +236,11 @@ export function restoreDelegation(nation, saved) {
     if (!Object.hasOwn(saved, 'development')) {
       state.development = Boolean(saved.reforms);
       if (saved.since?.reforms != null) state.since.development = saved.since.reforms;
+    }
+    // Parti programı sonradan eklendi: eski kayıt Government'ın hâliyle açar.
+    if (!Object.hasOwn(saved, 'programme')) {
+      state.programme = Boolean(saved.reforms);
+      if (saved.since?.reforms != null) state.since.programme = saved.since.reforms;
     }
     // Son eylem satırı sınırlıdır: alan başına bir kayıt, fazlası atılır.
     for (const id of DELEGATION_IDS) {

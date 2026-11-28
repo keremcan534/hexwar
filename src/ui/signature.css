@@ -1,0 +1,177 @@
+/* İMZA VE MÜHÜR (ui/signature.js) — 2026-11-29.
+   Tören masası: parşömen bir belge (assets/ui/paper/parsomen.webp), üstünde mürekkeple
+   resmî metin, imza defteri ya da mühür seçimi. Balmumu, alet, gölge ve mürekkep dokusu
+   Blender'da pişmiştir (scripts/art/bake_seals.py); CSS yalnız yerleştirir. Parşömendeki
+   mürekkep temada çevrilmez (theme.js KEEP_SEL: .sig-sheet). */
+
+.sig-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 6, 8, 0.78);
+  animation: sig-in 0.35s ease-out both;
+}
+@keyframes sig-in { from { opacity: 0; } to { opacity: 1; } }
+.sig-layer.is-leaving { opacity: 0; transition: opacity 0.3s ease-in; }
+
+.sig-desk {
+  display: grid;
+  gap: 14px;
+  width: min(760px, calc(94vw / var(--ui, 1)));
+  outline: none;
+}
+.sig-sheet {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 30px 40px 34px;
+  background: #d8c69c url("../../assets/ui/paper/parsomen.webp") center / cover;
+  border: 0;
+  border-image: var(--sk-cerceve-kucuk);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+  color: #2a1d0e;
+  animation: sig-unroll 0.5s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  transform-origin: 50% 0;
+}
+@keyframes sig-unroll {
+  from { opacity: 0; transform: perspective(1400px) rotateX(-40deg) translateY(-20px); }
+  to { opacity: 1; transform: none; }
+}
+
+.sig-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; }
+.sig-flag { position: relative; display: block; width: 84px; height: 56px; box-shadow: 0 2px 4px rgba(40, 25, 10, 0.5); }
+.sig-flag canvas { display: block; }
+.sig-title small {
+  color: #6a5030 !important;
+  font: 600 12px var(--font-display);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.sig-title h2 {
+  margin: 2px 0 0;
+  color: #1e1408 !important;
+  font: 600 32px/1.05 var(--font-display);
+  letter-spacing: 0.03em;
+}
+.sig-text {
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 3px double rgba(60, 42, 20, 0.5);
+  color: #33240f !important;
+  font: italic 400 17px/1.5 var(--font-display);
+}
+
+.sig-modes { justify-self: center; }
+.sig-modes .k-seg-b { min-width: 120px; }
+
+/* İmza defteri: çizgili satır, "Signed" yazısı mürekkeple; çizim kâğıdın üstünde. */
+.sig-pane-sign { display: grid; justify-items: center; gap: 8px; }
+.sig-pad-wrap { position: relative; width: 460px; height: 130px; }
+.sig-pad { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; z-index: 1; }
+.sig-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26px;
+  border-bottom: 1px solid rgba(50, 34, 16, 0.55);
+  pointer-events: none;
+}
+.sig-rule em {
+  position: absolute;
+  left: 0;
+  bottom: 4px;
+  color: #6a5030 !important;
+  font: italic 400 13px var(--font-display);
+}
+.sig-hint {
+  position: absolute;
+  inset: 0 0 34px;
+  display: grid;
+  place-items: center;
+  color: rgba(70, 50, 24, 0.55) !important;
+  font: italic 400 16px var(--font-display);
+  pointer-events: none;
+}
+.sig-hint[hidden] { display: none; }
+
+/* Mühür: solda büyük önizleme, sağda kalıp, balmumu ve harf. */
+.sig-pane-seal { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 22px; }
+.sig-pane[hidden] { display: none; }
+.sig-seal-preview canvas { display: block; width: 180px; height: 180px; }
+.sig-seal-opts { display: grid; gap: 10px; }
+.sig-row { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; gap: 10px; }
+.sig-row > small {
+  color: #6a5030 !important;
+  font: 600 11px var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.sig-shapes, .sig-colors { display: flex; flex-wrap: wrap; gap: 6px; }
+.sig-shape, .sig-color {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid transparent;
+  background: none;
+  cursor: var(--cur-pointer);
+}
+.sig-shape canvas { width: 54px; height: 54px; }
+.sig-shape small { color: #5a4224 !important; font: 500 10.5px var(--font-ui); }
+.sig-color img { width: 34px; height: 34px; }
+.sig-shape:hover, .sig-color:hover { border-color: rgba(90, 66, 36, 0.35); }
+.sig-shape.on, .sig-color.on { border-color: rgba(60, 40, 18, 0.85); background: rgba(90, 60, 24, 0.12); }
+.sig-letters {
+  width: 120px;
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 1px solid rgba(50, 34, 16, 0.6);
+  background: transparent;
+  color: #1e1408 !important;
+  font: 600 24px var(--font-display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  outline: none;
+}
+
+/* Mührün basılacağı yer: belgenin sağ alt köşesi. */
+.sig-spot { position: absolute; right: 26px; bottom: 18px; width: 112px; height: 112px; pointer-events: none; }
+.sig-layer.is-sealing .sig-pane-seal .sig-seal-preview { opacity: 0.25; transition: opacity 0.2s ease; }
+
+.sig-foot { display: flex; justify-content: flex-end; gap: 10px; }
+.sig-foot .k-btn { min-width: 150px; }
+
+/* --- Basılan işaret (her yerde: olay kartı, antlaşma, tören) --------------- */
+.sig-press { position: absolute; z-index: 4; pointer-events: none; }
+.sig-press-seal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.sig-press-seal.is-on { opacity: 1; }
+/* Mürekkep kâğıda işler: kâğıdın lifi altından görünür. */
+.sig-press.is-ink .sig-press-seal,
+.sig-press-ink { mix-blend-mode: multiply; }
+.sig-press-ink { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sig-press-tool,
+.sig-press-shadow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -150%);
+  opacity: 0;
+}
+.sig-press-shadow { mix-blend-mode: multiply; }
+.sig-press-tool { z-index: 2; }
+
+@media (max-height: 820px) {
+  .sig-sheet { gap: 10px; padding: 22px 32px 26px; }
+  .sig-title h2 { font-size: 27px; }
+  .sig-text { font-size: 15.5px; }
+}
+:root[data-motion="off"] .sig-layer,
+:root[data-motion="off"] .sig-sheet { animation: none; }

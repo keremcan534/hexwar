@@ -54,6 +54,7 @@ import { concentrate, deport, forceAssimilation, forcedAssimilation, resettle } 
 import { FOCUSES, FOCUS_BY_ID, focusSlots } from '../game/focus.js';
 import { focusBlockers, focusPreview, focusedStates, setFocus } from '../game/stateFocus.js';
 import { DELEGATION_AREAS, isDelegated, lastDelegatedAction } from '../game/delegation.js';
+import { setDevPriority } from '../game/orders.js';
 import { FORMATION_POWER, FORMATION_SHARE, formNation, formationBlockers, proposeUnion } from '../game/unification.js';
 import { GOALS, goalMet } from '../game/hegemony.js';
 import { nationManpower } from '../game/recruitment.js';
@@ -557,7 +558,20 @@ export function renderBudget(game, me, state) {
     ? `<div class="k-chart ec-fundchart">${spark(history, { width: 420, height: 60 })}</div>
       <div class="k-chart-legend"><span>${history.length} weeks</span><span>floor <b>${money(view.fundFloor, 0)}</b></span><span>now <b>${money(fundNow, 0)}</b></span></div>`
     : '';
+  // Kalkınma önceliği (Development sekmesinin yerine, 2026-11-28): fon kademeyi kendisi
+  // alır; oyuncu yalnız hangi state'lerin önce geleceğini seçer.
+  const priority = me.devPriority ?? 'balanced';
+  const PRIORITY_TIP = {
+    balanced: 'Balanced\nThe fund buys the level with the best gain for its cost.',
+    output: 'Biggest gain\nThe fund buys the level that adds the most output, even if it costs more.',
+    poorest: 'Poorest first\nThe fund lifts the least developed states first.',
+    cores: 'Core states only\nNothing goes to conquered or non-core land.',
+  };
+  const priorityRow = `<div class="ec-fund-prio"><small>Priority</small>${segmented([
+    ['balanced', 'Balanced'], ['output', 'Biggest gain'], ['poorest', 'Poorest first'], ['cores', 'Cores only'],
+  ].map(([id, label]) => ({ label, on: priority === id, attrs: `data-dev-priority="${id}"`, tip: { text: PRIORITY_TIP[id] } })))}</div>`;
   const fundBody = `<div class="ec-fund">
+      ${priorityRow}
       <div class="ec-fund-top">
         <div class="ec-fund-now"><small>In the fund</small><b class="${fundNow < 0 ? 'neg' : ''}">${money(fundNow, 0)}</b>
           <em>${weekly > 0.05 ? `${projected ? '≈ ' : ''}+${num(weekly, 1)} this week` : 'nothing flows in this week'}</em></div>
@@ -581,7 +595,7 @@ export function renderBudget(game, me, state) {
     ${hero}
     <div class="k-cols-3 ec-cols">
       ${panel('Bills', `${billsTable}${warLine}`)}
-      ${panel('Development fund', fundBody)}
+      ${panel('Development fund', fundBody, { right: autoPill(DELEGATION_AREAS.development, { on: isDelegated(me, 'development'), last: lastDelegatedAction(me, 'development') }) })}
     ${panel('Economic laws', `<div class="k-laws">${lawCard(world, me, 'economy', state.confirm, { compact: true })}${lawCard(world, me, 'labour', state.confirm, { compact: true })}${lawCard(world, me, 'education', state.confirm, { compact: true })}</div>${educ}`,
     { sub: `${governmentView(world, me).lawCost} political power per change` })}
     </div>`;
@@ -1904,7 +1918,7 @@ export function renderPolitics(game, me, state) {
   return `${kpis}
     <div class="k-split k-pol k-pol3">
       <div class="k-stack">
-        ${panel('Parties', `<div class="k-pol-top">${courseSquare(view.course)}${hemicycle(view.support)}</div><div class="k-parties">${parties}</div>${regimes ? `<div class="k-actions">${regimes}</div>` : ''}`, { tip: { text: `Parties\n${view.government.desc}` } })}
+        ${panel('Parties', `<div class="k-pol-top">${courseSquare(view.course)}${hemicycle(view.support)}</div><div class="k-parties">${parties}</div>${regimes ? `<div class="k-actions">${regimes}</div>` : ''}`, { tip: { text: `Parties\n${view.government.desc}` }, right: `<button type="button" class="k-btn sm" data-open-screen="programme"${tipAttr({ text: 'Party programme · F1\nThe governing party turns its support into mandate and spends it on reforms in its own section of the tree.' })}>Programme<kbd>F1</kbd></button>` })}
         ${view.exhaustion > 0.005 || view.exhaustionParts.length ? panel('War exhaustion', `${parts(view.exhaustionParts.map((part) => ({ ...part, value: -part.value })))}
           <p class="k-pol-ladder">${view.exhaustionLadder.map((step) => `<span class="${step.passed ? 'passed' : ''}">${Math.round(step.at * 100)}% ${esc(step.text)}</span>`).join(' · ')}</p>`, {
     // Üst çubukta "War Sup." hücresindeki yorgunluk aynı miğferle yazılır.
@@ -1962,6 +1976,9 @@ export function bindStateScreens(screens) {
     apply();
     screens.refresh();
   };
+  on('[data-dev-priority]', (el) => {
+    if (setDevPriority(me, el.dataset.devPriority)) screens.refresh();
+  });
   on('[data-uc-law]', (el) => {
     const [lawId, index] = el.dataset.ucLaw.split(':');
     confirmThen(`law:${lawId}:${index}`, () => setLaw(game, me, lawId, Number(index)));

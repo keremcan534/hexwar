@@ -3,7 +3,7 @@
 // Neden ayrı modül: screens.js başka bir ekip tarafından düzenleniyor; bu
 // dosya ekranın ve dosyanın gövdesini kurar, screens.js yalnız devreder
 // (render_diplomacy / render_dossier / bind). Screens örneğinin durumunu ve
-// yardımcılarını kullanır (dipFilter, warConfirm, warFocus, vassalConfirm,
+// yardımcılarını kullanır (dipFilter, warConfirm, vassalConfirm,
 // nationTarget, vassalButtons, peaceOfferCard, conflictPanel).
 //
 // Ekran SAYI ÜRETMEZ: diplomacyView / dossierView ne hesapladıysa onu basar
@@ -176,7 +176,7 @@ function autonomyMeter(value) {
 function autonomyTip(name, a) {
   const lines = [`${name}'s autonomy: ${Math.round(a.value)} (heading to ${Math.round(a.target)})`];
   for (const part of a.parts) lines.push(`${part.label} ${fmt(part.value, 0)}`);
-  lines.push(`At ${AUTONOMY.NO_ANNEX} they resist annexation; at ${AUTONOMY.BREAK} they break away if the overlord falters (exhaustion ${Math.round(AUTONOMY.LEAVE_EXHAUSTION * 100)}% or at war).`);
+  lines.push(`At ${AUTONOMY.NO_ANNEX} [[autonomy]] they resist annexation; at ${AUTONOMY.BREAK} they break away if the overlord falters (exhaustion ${Math.round(AUTONOMY.LEAVE_EXHAUSTION * 100)}% or at war).`);
   lines.push('An envoy at their court and a rested army keep it down.');
   return lines.join('\n');
 }
@@ -206,7 +206,7 @@ function commitmentsPanel(screens, world, view) {
   section('Pacts', c.pacts.map((p) => `<div class="dip-crow"><button type="button" class="dip-cname" data-nation="${p.id}">${esc(p.name)}</button><small>${esc(p.leftText)}</small>${p.denounced == null
     ? `${p.renewOpen ? `<button type="button" class="k-btn sm" data-dip-act="renew" data-dip-arg="${p.id}"${p.renewEnabled ? tip(`Renew the pact\n${p.renewTip}`) : ` disabled${tip(`Renew the pact\n${p.renewTip}`)}`}>Renew</button>` : ''}<button type="button" class="k-btn sm" data-dip-act="denounce" data-dip-arg="${p.id}"${tip(`Denounce the pact with ${p.name}\nIt ends in 26 weeks; ${p.name} takes it badly (relations −15). Free.`)}>Denounce</button>`
     : '<small class="dip-note">denounced</small>'}</div>`));
-  section('Casus belli', c.cbs.map((cb) => `<div class="dip-crow"><button type="button" class="dip-cname" data-nation="${cb.id}">${esc(cb.name)}</button><small>${esc(cb.province)} · ${cb.left}w</small><button type="button" class="k-btn sm danger${screens.warConfirm === cb.id ? ' confirming' : ''}" data-war="${cb.id}"${tip(`Declare war on ${cb.name}\nTheir refused demand gives us a free, justified war for ${cb.province}. If we let it lapse, we have backed down (prestige −5).${screens.warConfirm === cb.id ? '' : '\nClick twice to confirm.'}`)}>${screens.warConfirm === cb.id ? 'Confirm war?' : 'Declare · free'}</button></div>`));
+  section('Casus belli', c.cbs.map((cb) => `<div class="dip-crow"><button type="button" class="dip-cname" data-nation="${cb.id}">${esc(cb.name)}</button><small>${esc(cb.province)} · ${cb.left}w</small><button type="button" class="k-btn sm danger${screens.warConfirm === cb.id ? ' confirming' : ''}" data-war="${cb.id}"${tip(`Declare war on ${cb.name}\nTheir refused demand is our [[casusbelli|casus belli]]: a free, justified war for ${cb.province}. If we let it lapse, we have backed down (prestige −5).${screens.warConfirm === cb.id ? '' : '\nClick twice to confirm.'}`)}>${screens.warConfirm === cb.id ? 'Confirm war?' : 'Declare · free'}</button></div>`));
   section('Envoys', c.envoys.map((e) => `<div class="dip-crow"><button type="button" class="dip-cname" data-nation="${e.id}">${esc(e.name)}</button><small>at their court: ${fmt(e.standing, 0)} of +${e.cap}</small><button type="button" class="k-btn sm" data-dip-act="recall" data-dip-arg="${e.id}"${tip(`Recall our envoy from ${e.name}\nFree. What was gained fades slowly (half-life about 69 weeks).`)}>Recall</button></div>`));
   if (c.overlord) section('Overlord', [`<div class="dip-crow"><button type="button" class="dip-cname" data-nation="${c.overlord.id}">${esc(c.overlord.name)}</button><small>our foreign policy is theirs</small></div>`]);
   return sections.length ? sections.join('') : '<p class="empty" data-vig="accord">No commitments. Envoys, pacts and guarantees appear here.</p>';
@@ -310,19 +310,29 @@ export function renderDiplomacyScreen(screens, me) {
   ]);
 
   const wars = warOverview(world, me.id, turn);
-  const warList = wars.wars.length || wars.crises.length
-    ? `${wars.crises.map((c) => `<div class="dip-war crisis"><b>${esc(c.name)}</b><small>ultimatum · war in ${c.weeksLeft}w</small></div>`).join('')}${wars.wars.map((w) => `<div class="dip-war ${w.score > 8 ? 'winning' : w.score < -8 ? 'losing' : 'even'}" data-tip="war" data-tip-arg="${w.enemyId}">
+  const offers = (game.peaceOffers ?? []).filter((entry) => entry.to === me.id).map((entry) => screens.peaceOfferCard(entry)).join('');
+  // Savaşın ayrıntısı masada değil savaş odasında açılır (ui/warDock.js, belgenin 'war-room' olayı):
+  // bizim savaşlarımız da oraya gider, anahtarı oyuncuyu da içeren çatışmadır.
+  const allConflicts = worldConflicts(world, -1, turn);
+  const ourKey = (enemyId) => allConflicts.find((c) => {
+    const a = c.attackers.some((n) => n.id === me.id) && c.defenders.some((n) => n.id === enemyId);
+    const d = c.defenders.some((n) => n.id === me.id) && c.attackers.some((n) => n.id === enemyId);
+    return a || d;
+  })?.key ?? null;
+  const ourWar = (w) => {
+    const key = ourKey(w.enemyId);
+    const tag = key ? 'button type="button"' : 'div';
+    return `<${tag} class="dip-war ${w.score > 8 ? 'winning' : w.score < -8 ? 'losing' : 'even'}"${key ? ` data-dip-conflict="${key}"` : ''} data-tip="war" data-tip-arg="${w.enemyId}">
         <b>${esc(w.name)}</b><em>${w.score > 0 ? '+' : ''}${w.score}</em>
         <small>${w.lossesOurs > 0 ? `−${formatPopulation(w.lossesOurs)}` : '0'} / ${w.lossesTheirs > 0 ? `−${formatPopulation(w.lossesTheirs)}` : '0'} men · ${w.weeks}w · holds ${w.holdTheirs}/${w.holdOurs}</small>
-      </div>`).join('')}`
+      </${key ? 'button' : 'div'}>`;
+  };
+  const warList = wars.wars.length || wars.crises.length
+    ? `${wars.crises.map((c) => `<div class="dip-war crisis"><b>${esc(c.name)}</b><small>ultimatum · war in ${c.weeksLeft}w</small></div>`).join('')}${wars.wars.map(ourWar).join('')}`
     : '<p class="empty" data-vig="peace">At peace.</p>';
-  const offers = (game.peaceOffers ?? []).filter((entry) => entry.to === me.id).map((entry) => screens.peaceOfferCard(entry)).join('');
-  const focus = screens.warFocus ? conflicts.find((c) => c.key === screens.warFocus) ?? null : null;
-  // Seçili savaş bittiyse panel sessizce kapanır.
-  if (screens.warFocus && !focus) screens.warFocus = null;
   const sideName = (list) => `${esc(list[0].name)}${list.length > 1 ? ` +${list.length - 1}` : ''}`;
   const worldList = conflicts.length
-    ? conflicts.map((c) => `<button type="button" class="dip-war dip-conflict${focus?.key === c.key ? ' on' : ''}" data-dip-conflict="${c.key}">
+    ? conflicts.map((c) => `<button type="button" class="dip-war dip-conflict" data-dip-conflict="${c.key}">
         <span class="dip-cflags"><span class="flag" data-flag-nation="${c.lead[0]}" data-flag-w="24" data-flag-h="16" data-flag-style="crest"></span><span class="flag" data-flag-nation="${c.lead[1]}" data-flag-w="24" data-flag-h="16" data-flag-style="crest"></span></span>
         <b>${sideName(c.attackers)} <i>vs</i> ${sideName(c.defenders)}</b><em>${c.score > 0 ? '+' : ''}${c.score}</em>
         <small>${c.weeks}w · held ${c.holdA}/${c.holdB}${c.battles ? ` · ${c.battles} ${c.battles === 1 ? 'battle' : 'battles'}` : ''}</small>
@@ -337,16 +347,13 @@ export function renderDiplomacyScreen(screens, me) {
   // şeridi. Bekleyen istek ya da barış teklifi varsa sağ sütunun başına geçer ve kartlar
   // çekilir (kartlar üst satırdaki göstergelerin özetidir; cevap bekleyen iş öndedir). Kartlar birkaç satır gösterir, fazlası levhanın yerinde tam
   // liste olarak açılır (iç içe küçük kaydırma kutusu yok).
-  const expand = focus ? null : screens.dipExpand ?? null;
+  const expand = screens.dipExpand ?? null;
   const back = '<button type="button" class="k-btn sm" data-dip-expand="">Map</button>';
   const warItems = [
     ...wars.crises.map((c) => `<div class="dip-war crisis"><b>${esc(c.name)}</b><small>ultimatum · war in ${c.weeksLeft}w</small></div>`),
-    ...wars.wars.map((w) => `<div class="dip-war ${w.score > 8 ? 'winning' : w.score < -8 ? 'losing' : 'even'}" data-tip="war" data-tip-arg="${w.enemyId}">
-        <b>${esc(w.name)}</b><em>${w.score > 0 ? '+' : ''}${w.score}</em>
-        <small>${w.lossesOurs > 0 ? `−${formatPopulation(w.lossesOurs)}` : '0'} / ${w.lossesTheirs > 0 ? `−${formatPopulation(w.lossesTheirs)}` : '0'} men · ${w.weeks}w · holds ${w.holdTheirs}/${w.holdOurs}</small>
-      </div>`),
+    ...wars.wars.map(ourWar),
   ];
-  const worldItems = conflicts.map((c) => `<button type="button" class="dip-war dip-conflict${focus?.key === c.key ? ' on' : ''}" data-dip-conflict="${c.key}">
+  const worldItems = conflicts.map((c) => `<button type="button" class="dip-war dip-conflict" data-dip-conflict="${c.key}">
         <span class="dip-cflags"><span class="flag" data-flag-nation="${c.lead[0]}" data-flag-w="24" data-flag-h="16" data-flag-style="crest"></span><span class="flag" data-flag-nation="${c.lead[1]}" data-flag-w="24" data-flag-h="16" data-flag-style="crest"></span></span>
         <b>${sideName(c.attackers)} <i>vs</i> ${sideName(c.defenders)}</b><em>${c.score > 0 ? '+' : ''}${c.score}</em>
         <small>${c.weeks}w · held ${c.holdA}/${c.holdB}${c.battles ? ` · ${c.battles} ${c.battles === 1 ? 'battle' : 'battles'}` : ''}</small>
@@ -373,8 +380,7 @@ export function renderDiplomacyScreen(screens, me) {
     </div>`;
   const situation = kitPanel('Diplomatic situation', `<canvas class="dip-sit-map" data-dip-sit aria-label="Map of our nation and its neighbours"></canvas>${situationLegend()}`,
     { sub: 'us and our neighbours · click a nation to select it', cls: 'dip-sit' });
-  const centre = focus ? screens.conflictPanel(focus)
-    : expand === 'wars' ? kitPanel('Our wars', warList, { sub: 'score · losses · weeks · states held', right: back, cls: 'dip-full' })
+  const centre = expand === 'wars' ? kitPanel('Our wars', warList, { sub: 'score · losses · weeks · states held', right: back, cls: 'dip-full' })
       : expand === 'world' ? kitPanel('World wars', worldList, { sub: `${conflicts.length} ${conflicts.length === 1 ? 'war' : 'wars'} · click for details`, right: back, cls: 'dip-full' })
         : expand === 'commit' ? kitPanel('Commitments', commitmentsPanel(screens, world, view), { sub: `${view.allies} of ${view.maxAllies} alliance seats · ${view.envoys.used} of ${view.envoys.slots} envoys`, right: back, cls: 'dip-commit dip-full' })
           : situation;
@@ -1013,7 +1019,6 @@ export function bindDiplomacyScreen(screens) {
   for (const btn of screens.el.body.querySelectorAll('[data-dip-expand]')) {
     btn.onclick = () => {
       screens.dipExpand = btn.dataset.dipExpand || null;
-      screens.warFocus = null;
       screens.refresh();
     };
   }

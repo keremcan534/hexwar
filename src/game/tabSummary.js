@@ -18,6 +18,7 @@ import { movementView } from './movements.js';
 import { unrestSummary } from './culture.js';
 import { agendaView } from './agenda.js';
 import { PARTIES, governmentOf, governmentType, legitimacyOf, rulingParty } from './politics.js';
+import { programmeView } from './programme.js';
 import { decisionsView } from './decisions.js';
 import {
   TECHNOLOGIES, effectiveTechCost, firstDiscoveryOpen, researchPointsOf, techById, techCostFactors,
@@ -28,7 +29,7 @@ import { RESOURCE_IDS } from './econ/defs.js';
 
 /** Sekmelerin sırası index.html #tab-bar ile aynıdır. */
 export const TAB_SUMMARY_IDS = [
-  'construction', 'industry', 'trade', 'budget', 'military',
+  'programme', 'construction', 'industry', 'trade', 'budget', 'military',
   'population', 'cultures', 'politics', 'technology', 'chronicle',
 ];
 
@@ -50,6 +51,7 @@ export function tabSummary(game, nation) {
   const logistics = equipmentLogistics(world, nation);
   return {
     turn,
+    programme: programmeSummary(world, nation),
     construction: constructionSummary(world, nation, turn),
     industry: industrySummary(nation, logistics),
     trade: tradeSummary(world, nation),
@@ -298,6 +300,20 @@ function culturesSummary(world, nation) {
 }
 
 // ------------------------------------------------------------ SİYASET ---
+
+/** Parti programı (F1): hükûmetin bölümü, harcanmamış yetki, sıradaki puan. */
+function programmeSummary(world, nation) {
+  const view = programmeView(world, nation);
+  const section = view.sections.find((s) => s.governing) ?? null;
+  return {
+    party: view.rulingName, bank: view.bank, perYear: view.perYear, weeksToNext: view.weeksToNext,
+    complete: view.complete, spent: section?.spent ?? 0, total: section?.total ?? 0,
+    open: section ? section.nodes.filter((n) => n.state === 'open').length : 0,
+    enshrined: view.sections.reduce((sum, s) => sum + s.enshrinedDone, 0),
+    asleep: view.sections.filter((s) => !s.governing)
+      .reduce((sum, s) => sum + s.nodes.filter((n) => n.rank > 0 && !n.enshrined).reduce((a, n) => a + n.rank, 0), 0),
+  };
+}
 
 function politicsSummary(world, nation, turn) {
   const view = agendaView(world, nation, turn);

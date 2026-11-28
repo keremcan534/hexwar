@@ -382,6 +382,16 @@ tek barışla bütünüyle ilhak edilen 1-3 state'lik devletlerdi. Kuralla
 2026-11-23: ezici zaferde başkent masaya gelir, ama son küme hiçbir barışta
 devredilmez (`demandLimitFor`, `signPeace` devri) — kural "başkent korunur"dan
 "devlet en az bir kümede yaşar"a döndü (bkz. Masada toprak).
+2026-11-29 (barış masası pası): kurtarma (LIBERATE) başkenti koparmaz
+(`liberationTargets`; başkent kümesinin kültürü ulusunkinden farklı olabiliyor,
+6 tohumda dünya başına 4-8 ulus, kurtarma başkenti alıp kaydı yabancı karede
+bırakıyordu); masa savaşın ilk MIN_WAR_TURNS haftasında imzanın kendisinde de
+kapalı (`talksLockedFor`; ülke özetinin savaş bayrağı kilidi atlıyordu);
+oyuncunun "Accept terms" tıkı rızadır (`signPeace consent`: teklif geldikten
+sonra cephe oyuncu lehine kayınca kendi beklentisine takılıyordu). Masa skoru
+`warScoreParts` ile döker (işgal 55 · başkent 15 · kayıplar 18 · güç 12;
+kalemlerin toplamı skora eşit). Açık: kurtarma sabit 35 puana ülkenin
+%60-75'ini koparabiliyor (fiyat kopan state sayısına bakmıyor).
 
 **Vassal (2026-10-15, `src/game/vassals.js`):** vassallık çifti kalıcı barışa
 bağlar; efendi vassalına savaş ilan edemez. Engel artık sessiz değil:
@@ -585,3 +595,180 @@ nihai ulus toplamı 238 → 230 (−8; sınır ±8, **tam sınırda**), en yüks
 (≤ 33), savaş 431 → 453, TEST 1-3 DOĞRU. Placebo (`none` + `HX_PLACEBO=1`): %12.88, 239 ulus,
 479 savaş; tohum başına savaş payı −6.9…+4.9 puan, ulus −3…+2. YZ kullanımı (BORDER1-3 × 45 yıl):
 sonda 0-3 kamp, kampanya başına 7-11 kaynaşma, ulusların %7-14'ü Requisition'da.
+
+## 19. Dünya krizleri (2026-11-28)
+
+Kerem: "dünyada canlılık katacak krizler yeri. sağ üstte hoi4 gibi yanan bir dünya olabilir, oraya
+tıklayınca krizleri görürüz; rastgele çıkar, ya çözülür ya da savaş patlatır. Etnik problemler, bazı
+ülkelerin salınması, bazı etniklerin bir yere göç ettirilmesi, bir etniğin ikiye bölünmesi ya da yok
+edilmesi, başka kıtaya yollanmaları ya da dünyaya dağıtılmaları, bir ülkenin tamamen dağıtılması,
+etnik sınırların yeniden çizilmesi, imparatorluğun parçalanması. Vic2'deki gibi katılanlar, karşı
+çıkanlar ve çözümler."
+
+**Kriz yeni bir hareket DEĞİLDİR.** Halkın iç hareketi (`movements.js`, ulus × halk) zaten var;
+kriz o hareketin BAŞKA BİR DEVLETİN DAVASI olmasıdır (Vic2'nin kıvılcım → kriz → masa ya da savaş
+gövdesi). İkinci bir halk sistemi kurulmaz: krizin bütün sonuçları mevcut kapılardan geçer
+(`releasePeople`, `grantHomeRule`, `claimAtPeace`, `movePeople`, `deportPeople`,
+`setForcedAssimilation`, `declareWar`). Dosyalar: sabitler `crisisDefs.js`, model ve haftalık
+`crises.js`, döküm `crisisView.js`, ekran `ui/crisisScreen.js`, küre `index.html #btn-crises`.
+
+**1. Kıvılcım (gerginlik).** Ayda bir her ulusun her tebaa halkı için puan: hareketin ilerlemesi
+(Agitation'dan başlar), soydaş devlet (bitişikse ×1.5), zulüm (kamp, zorla asimilasyon, reddedilen
+talep, Repress duruşu), ev sahibinin sarsılması (`faltering`) ve çağın milliyetçiliği. Isı puana
+yaklaşır; dünya gerginliği en sıcak kıvılcımlar ve açık krizlerdir ve sağ üstteki küreyi tutuşturur
+(dört resim, CSS boyası değil). Zar oyunun tur zarı DEĞİL, krizin kendi akışıdır
+(`makeRng(seed-crises-turn)`): kriz kapalıyken (`CRISIS_ARMS=none`) parmak izi bugünküyle aynıdır.
+
+**2. Açılış.** Isısı eşiği (55) aşan kıvılcım ayda bir zar atar (şans ısıyla büyür); dünyada aynı
+anda en çok 3 kriz, ev sahibi başına 1, aynı ulus × halk çiftine 5 yıl, kriz kapanınca ev sahibine
+2 yıl bekleme. Davacı (krizin sahibi): ev sahibinin en az yarısı güçteki soydaş devlet; daha zayıf
+soydaş bir büyük güç hamisinin (ev sahibinin rakibi ya da ona kinli, soydaşa iyi bakan) arkasına
+destekçi olarak geçer. Davacı sonunda savaşabilecek olmalıdır: ateşkesi, paktı olan ya da savaşa
+hazır olmayan (`warReadiness`) davacı olamaz. Katılımlar dahil davacı tarafı karşı tarafın 0.7
+katına varmıyorsa kriz açılmaz, kıvılcım bir yıl içten yanar (umutsuz dava yok). Dört tür: **İrredenta** (bitişik soydaş), **Kurtuluş** (soydaşsız
+halk, büyük güç hamisi), **Zulüm** (ezilen halk), **İmparatorluğun çözülmesi** (sarsılan, iki ve
+daha çok hareketi olan çok halklı devlet).
+
+**3. Taraflar (Vic2).** İlk 8 hafta katılma penceresidir. Kendiliğinden saflar: davacının
+müttefikleri, ev sahibinin rakibi, halkın öteki soydaşları DESTEKLER; ev sahibinin müttefikleri,
+garantörleri, efendisi ve davacının rakibi KARŞI ÇIKAR. Bağsız büyük güçler ilişki defterinden ve
+kendi tebaa halklarından (imparatorluk dayanışması: emsal istemez) yön seçer, yeterince güçlü bir
+eğilim yoksa tarafsız kalır. Tarafın gücü = lider + 0.5 × destekçiler (`nationStrength`, savaş
+kapısının ağırlığı). Destek bir SÖZDÜR: kriz savaşa dönerse destekçi o savaşta saflara girer.
+
+**4. Masa.** Davacı gücünün yettiği en ağır talebi koyar; ev sahibi dört haftada bir tartar
+(`demandVerdict` dilinde parçalar: üstünlük, talebin realm payı, iradesi, yorgunluğu, sarsılması,
+halklar duruşu, davacıya bakışı, arabulucu). Toplam ≥ 0 → kabul, kriz çözülür. Reddedilen davacı
+tarafı zayıfsa talebini bir basamak indirir; ev sahibi karşı öneri sunabilir (davacı aynı terazide
+tartar). Gerilim 0-100 haftada yükselir (destekçi başına hızlanır, arabulucu yavaşlatır); 100'de
+ya da 26. haftada **hesaplaşma**: ev sahibi son kez tartar ("savaş kapıda" +0.5); davacı tarafı karşı
+tarafın 0.85 katıysa ve savaş kapısı açıksa SAVAŞ (talep reddedilmiş sayılır, gerekçe bedava, hedef
+halkın province'i; destekçiler sözünü tutar), değilse geri adım (prestij el değiştirir). Davacı
+tarafı 1.1 katın altındaysa her terazide talebini bir basamak indirir. Zaman aşımı oyuncuyu ASLA savaşa sokmaz (TASARIM §12 masası gibi).
+
+**5. Çözümler** (kim önerir · ne olur · bedel):
+
+| Çözüm | Öneren | Etki (mevcut kapı) | Bedel |
+|---|---|---|---|
+| Salıverme | davacı | halkın çoğunluk province'leri kendi devleti (`releasePeople`) | ev sahibi prestij |
+| Home Rule | ikisi | kabul + öz yönetim (`grantHomeRule`) | milliyetçi tepki |
+| Soydaşa devir | davacı | çoğunluk province'leri bitişik soydaşa (`claimAtPeace`) | alana talep şöhreti |
+| Bölünme | ikisi | soydaşa bitişik yarı ona, kalan halkın kendi devleti | iki yönlü |
+| Etnik sınır | ikisi | iki devlet arasında her sınır province'i çoğunluğunun devletine | karşılıklı |
+| Nüfus mübadelesi | ikisi | halk soydaşa, soydaştaki bizim halkımız bize; toprak aynı | yolda %3, istikrar |
+| Başka kıtaya iskân | ev sahibi / arabulucu | halk ev sahibinin ya da hamisinin öbür kara kütlesine | yolda %8, şöhret |
+| Dağıtma (sürgün) | ev sahibi | `deportPeople`: soydaşa, komşulara, dünyaya | ağır şöhret, istikrar, kin |
+| İmparatorluğun parçalanması | davacı | her tebaa halkı kendi devleti | ev sahibi prestij, istikrar |
+| Devletin dağıtılması | davacı (ezici) | parçalanma + soydaşı olan halklar soydaşa; çekirdek kalır | en ağır |
+| Kimliğin silinmesi | ev sahibi | zorla asimilasyon + hareketin bastırılması; kimse öldürülmez | ağır şöhret, istikrar, kin |
+| Direnmek | ev sahibi | hiçbir şey; davacı geri adım atar ya da savaşır | — |
+
+**Vahşet soyuttur ve yüceltilmez.** Toptan yok etme §10 ve §18'deki kararla YOKTUR: Kerem'in
+"yok edilmesi"si halkın siyasi kimliğinin silinmesidir (okul, basın, dil yasağı = zorla
+asimilasyon), insanların değil. Dağıtma ve kimliğin silinmesi krizi ev sahibi lehine kapatır ama
+bedeli ağırdır: şöhret, istikrar, davacı tarafın her üyesinin kini ve davacıya bir yıllık bedava
+gerekçe. Metinleri kuru ve bedel odaklıdır, zafer dili taşımaz. YZ bu iki yolu yalnız Repress
+duruşunda, halk ülkenin %8'inden azken ve şöhreti düşükken seçer; denetim sayısını yazar.
+
+**6. Oyuncu.** Ev sahibiysek kriz saati durdurur; talebi kabul et / karşı öner / diren. Davacıysak
+talebi seç, indir, geri çekil ya da hesaplaşmada savaş. Üçüncü tarafsak Destekle / Karşı çık
+(10 SG, söz) ya da Arabulucu ol (25 SG: bir çözüm önerir, gerilim yavaşlar; kabul edilirse prestij
++5 ve iki tarafın defterine +15). Cevapsız kriz kabineye düşer (halklar duruşu; diplomasi AUTO'su
+davacı ve taraf kararlarını verir, savaş açmaz).
+
+**7. Ölçü** (`npm run audit:crises`, 160×96, 2 tohum × 30 yıl, kol açık ile `CRISIS_ARMS=none`
+eşli; `--roundtrip` krizli dünyada kayıt ve determinizm): yılda kriz, sonuç dağılımı, krizden doğan
+savaş, sınır payı (savaş + kriz) ve ulus farkı, vahşet seçimleri. Kabul: kampanya (30 yıl) başına
+10-40 kriz, savaşa dönen %15-45, savaş + kriz payı tabandan ±4 puan, ulus ±8.
+
+Ayar geçmişi (CRISIS1 / CRISIS2, 2026-11-29):
+- İlk hâl: 48 / 50 kriz, savaşa dönen %8; 60 kapanışın 60'ı geri adım ya da kabul. Hesaplaşmaların
+  26/32 ve 26/36'sında davacı tarafı karşı tarafın 0.9 katından zayıftı: küçük soydaşlar
+  imparatorluklara tek başına dava açıp geri çekiliyordu.
+- Zayıf soydaş hamisinin arkasına + açılışta 0.7 oranı + ev sahibine 2 yıl sükûnet: 19 / 24 kriz,
+  savaşa dönen %2.4 (güçlü davacıya ev sahibi boyun eğiyor, kalan hesaplaşmalar hazırlıksız).
+- Hesaplaşma 1.0 → 0.85, talep indirme 1.3 → 1.1: 21 / 23 kriz, savaş %9.8; hesaplaşmaların 9/22'si
+  "hazır değil" ya da "engelli" (ateşkes, pakt).
+- **Son hâl** (davacı savaşabilecek olmalı): **16 / 24 kriz** (yılda 0.5-0.8), **savaşa dönen %17.9**
+  (7/39), kabul 26, uzlaşma 1, geri adım 3, sönen 2; çözümler: soydaşa devir 8, etnik sınır 9, nüfus
+  mübadelesi 7, salıverme 3. Kriz yoluyla el değiştiren province 32 / 24, taşınan insan 0.3 M / 14.3 M
+  (yolda %3). Ulus none ↔ açık: 62 ↔ 63, 60 ↔ 65 (toplam +6, bantta). Savaş + kriz payı farkı
+  **+4.5 puan** (+4.7 / +4.3): ±4 eşiğinin hemen üstünde, açık bulgu. Payın 1.3-3.0 puanı krizin
+  kendi devirleri (tasarımın amacı: barışçıl toprak değişimi), kalanı kriz savaşları ve zincirleri
+  (savaş sayısı 166 → 176, 193 → 237). İki tohum az: eşik kararı 6 tohumluk eşli ölçüyle verilmeli.
+- Seyrek kalanlar (60 kampanya yılında): imparatorluk krizi 0-1 (sarsılan, savaşta olmayan, iki
+  hareketi Direniş'te imparatorluk ve ona kinli hazır bir büyük güç ister), kimliğin silinmesi 0-1,
+  dağıtma ve başka kıtaya iskân 0 (YZ kapısı dar; oyuncu ev sahibi olarak seçebilir).
+- Kayıt ve determinizm: açık krizle kaydedilen dünya 52 hafta birebir devam eder; aynı tohum iki
+  kez aynı kriz kaydına varır (`--roundtrip`). audit:determinism, audit:save, audit:peoples temiz.
+
+## 20. Parti programı (2026-11-28)
+
+Kerem: "bir siyasi partiyi tutunca o partinin teknoloji ağacı gibi bir şey açılmalı, focus tree
+gibi de olabilir, ordan tuttuğumuz müddet boyunca bonuslar alabiliriz, idea gibi düşün ilerleriz,
+ordan başka partiye geçersek onun treesinden ilerleriz, moba rpg wow gibi oyunların skill
+tree'leri gibi; dev bir yer, skill tree bölümlere ayrılır, her bölüm başka bir ideoloji ile açılır."
+
+**Tek ağaç, dört bölüm.** Dört sabit parti (§9) tek ağacın dört bölümüdür; bölümü yalnız
+HÜKÛMETTEKİ parti yazar. Ağacı ülke değil ideoloji taşır: gündem (agenda.js) her ülkenin durumuna
+cevaptır ve ağaç olamazdı, program partinin kimliğidir ve dört parti her ülkede aynıdır. Veri
+`programmeDefs.js`, yetki/kademe/YZ/döküm `programme.js`, ekran F1 (`ui/programmeScreen.js`).
+Kayıt sürümü 28 kalır: durum `politics.programme` içindedir, yoksa ağaç boştur.
+
+**Yetki (mandate).** Hükûmetteki parti haftada `0.05 × (0.5 + destek payı)` yetki kazandırır:
+%40 destekle yılda 2.3, bir seçim dönemi ~9 kademe, bölümün üçte biri. Halkın istemediği
+(tacın atadığı) parti yavaş yazar: meşruiyet burada da bedeldir; devletin rotası (§9) partiyi
+öne çıkarmanın yanında programını da hızlandırır. Kasa partinin kendisinindir, iktidar
+değişince kalır; bölümde kalan kademeden fazla dolmaz (tamamlanan program yetki biriktirmez:
+başka partiye geçmenin nedeni). Kampanya başında hükûmetin elinde 3 yetki vardır.
+
+**Bölüm** üç sütun (damar) × beş satır, 12 düğüm, 25-26 kademe; düğüm 1-3 kademe, her kademe
+bir yetki. Satır kapısı: r. satır için o bölüme `4r` kademe (WoW yetenek ağacının kuralı).
+Ok aynı sütunda bir üst satırdaki düğümü TAM ister. Etki yalnız parti hükûmetteyken çalışır;
+iktidar el değiştirince **uyur**, kaybolmaz. Her bölümün iki **yasalaşmış** (enshrined)
+düğümü — 4. satırın ortası ve tepe — kim yönetirse yönetsin çalışır. Değerler kademe başına,
+hepsi okuyucusu olan mevcut anahtarlara yazılır (`modifiers.js`, yeni anahtar açılmadı):
+
+| Bölüm | Throne/Capital/Army/Labour | Altar/Enlightenment/Nation/Welfare | Sword/Commerce/Arsenal/Planning | Yasalaşmış |
+|---|---|---|---|---|
+| Muhafazakâr | SG +0.08, yasa bedeli −%10, şöhret sönmesi +%15, gıda +%3 | istikrar +1, huzursuzluk −%5, asimilasyon +%10 | savunma +%2/+%3, düzen +%5, takviye +%10 | Crown Council (istikrar +1, SG +0.15) · The Old Order Endures (istikrar +2, yasa bedeli −%15) |
+| Liberal | yatırım +%5, çıktı +%1, IC +%3, kalkınma tavanı +1 | araştırma +%4/+%5, okuryazarlık hedefi +3 | ihracat çekiciliği +%6, ithalat −%5, büyüme +%5 | Bill of Rights (huzursuzluk −%5, istikrar +1) · Age of Progress (çıktı +%2, araştırma +%5) |
+| Milliyetçi | saldırı +%2/+%3, eğitim +%10, düzen +%5, zırh/hava +%5 | savaş desteği +2, insan gücü +%4, asimilasyon +%10 | verim tavanı +3, düşman topraktaki ikmal +%10, donanma +%5 | Unbroken Will (savaş desteği +3, insan gücü +%3) · Nation in Arms (insan gücü +%5, savaş desteği +3) |
+| Sosyalist | istikrar +1, huzursuzluk −%5, SG +0.1 | tüketim malı ihtiyacı −%3, büyüme +%5, okuryazarlık +3 | IC +%2/+%3, verim artışı +%10, yatak +%4, fatura tavanı +%3 | Social Insurance (ihtiyaç −%5) · Commonwealth of Labour (istikrar +3, büyüme +%5) |
+
+**Kim seçer.** Tek kapı `adoptReform`. YZ ve AUTO kabinesi (`programme` alanı, F1'in anahtarı;
+yasalardan ayrı) elde yetki olunca seçer: kişiliğin damarı (economy/military/admin) +1.5, savaşta
+ordu +1, başlanmış düğümü bitirmek +0.4, yasalaşmış +0.6; zarsız, aynı tohum aynı programı yazar.
+Hangi partinin yöneteceği devredilmez (§9: seçim, rota, taç).
+
+**Ekran (F1).** Yetenek ağacı penceresi: dört bölüm yan yana, partinin rengi bölümün şeridinde,
+hükûmetteki bölüm yanar, ötekiler uyur. Düğüm Codex'le üretilmiş emaye madalyon (bölümün partisi
+emayenin rengi; `scripts/art/emboss-icons.py PROGRAMME_ENAMEL`); hâl biçimden okunur: alınmış pirinç
+halka, alınabilir yeşil halka, yasalaşmış çift halka, uyuyan soluk + kesik kademe pulu. Tık bir
+kademe alır, üzerine gelmek sağdaki incelemeyi değiştirir (etki, kapılar, "Adopt"). Kısa pencerede
+(≤900 px) ikon ve satır küçülür: 1366×768'de sayfa kaydırmadan sığar.
+
+**Ölçüm** (`npm run audit:programme`). *Kaldıraç* (78×62, 3 tohum × 10 yıl barış, en kalabalık altı
+ulus zorla o partiyle; tam bölüm ↔ boş bölüm, eşik %5, her tohumda aynı yön): Muhafazakâr istikrar
++%10.5, SG geliri +%21, huzursuzluk −%12 · Liberal araştırma +%25, çıktı +%16 · Milliyetçi insan
+gücü +%24, savaş desteği +%18 · Sosyalist çıktı +%23, istikrar +%11. Dört bölümün dördü çalışıyor;
+okuryazarlık (+%4) ve tüketim oranı (+%0.1: tasarruf oranda değil çıktıda görünür) zayıf ama
+bölümün tek ölçüsü değil.
+
+*Dünya* (`-- --world 30`, 160×96, PRGW1-2 × 30 yıl, kollar ayrı süreçte): ağaçsız taban ulus-
+haftaların %70-72'sinde Muhafazakâr, %17-19 Liberal, %9-13 Milliyetçi, %0-0.4 Sosyalist yönetir;
+mutlakiyet %67. YZ dünyasında Sosyalist bölümü bu yüzden görünmez — işlediğini kaldıraç kanıtlar,
+oyuncu ise rotayla Sosyalistleri iktidara taşıyabilir. Tek bölüm kolunda o partinin yönettiği
+ulus-örneklerde: Muhafazakâr istikrar +%9/+%8, SG +%21/+%19 (placebo −2…+1); Liberal araştırma
++%11/+%13 (placebo −1); Milliyetçi savaş desteği +%4/+%9 (placebo −4…−1). Kampanya sonunda ulus
+başına 32-34 kademe. Dünya ölçüleri (`none` → `all`, tohum başına; placebo `none` + HX_PLACEBO=1):
+savaş 138/208 → 126/205 (placebo 180/233), ulus 74/65 → 68/66 (placebo 75/71; toplam −5, eski
+kabul ±8), iktidar değişimi 43/43 → 34/46 (placebo 45/50), istikrar ortalaması %61/%59 → %65/%62.
+
+İlk ayarda Muhafazakâr yasalaşmış düğümleri istikrar +5 ve huzursuzluk −%10 veriyordu: istikrar
+muhafazakâr desteğinin terimi olduğu için iktidar kendini besliyordu (payı %72 → %78, iktidar
+değişimi 43 → 31, PRGW1'de ulus 74 → 61). Kalıcı istikrar +3'e indi, huzursuzluk yasa bedeline
+döndü. **Açık:** Muhafazakâr payı hâlâ +4-5 puan artıyor (placebo −1); parti dönüşümü istenirse
+kaldıraç `supportTargets`'taki istikrar terimi ya da Muhafazakâr bölümünün aktif istikrarıdır.
+`audit:mechanics` ağaçlı ve ağaçsız aynı: 17 kaldıraç, 15 çalışıyor, 0 ölü; iki gürültü-altı
+bulgu (invest %4.2, levee −%8.8) `PROGRAMME_ARMS=none`'da da birebir var.

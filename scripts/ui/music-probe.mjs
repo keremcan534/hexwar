@@ -71,6 +71,9 @@ const SETUP = `(async () => {
       }
     },
     sign(a, b, demands) {
+      // Masa savaşın ilk MIN_WAR_TURNS haftasında kapalı (peace.talksLockedFor).
+      const rec = d.relation(w(), a, b);
+      if (rec) rec.since = Math.min(rec.since ?? 0, w().turn - d.MIN_WAR_TURNS);
       const held = demands ? p.occupiedProvincesOf(w(), a, b).slice(0, 1).map((x) => p.provinceKeyOf(x.province ?? x)) : [];
       const offer = { demands: held, concessions: [], terms: [] };
       return { refusal: p.offerRefusal(w(), a, b, offer), ok: p.signPeace(game, a, b, offer) };

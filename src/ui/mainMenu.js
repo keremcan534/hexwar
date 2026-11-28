@@ -20,6 +20,7 @@
 //
 // Katman notu: DOM'a dokunur, oyun durumunu yalnız `game` üzerinden değiştirir.
 
+import { BOOT_PHOTO, boot, warmFor } from './boot.js';
 import {
   SAVE_VERSION, exportSaveText, importSaveText, savedInfo,
 } from '../game/save.js';
@@ -32,6 +33,7 @@ import { END_YEAR, ERA_NAME, START_YEAR } from '../game/calendar.js';
 import { randomSeed } from '../core/rng.js';
 import { flagDataUrl } from '../render/flagPainter.js';
 import { nationRoster } from '../game/nationBrief.js';
+import { syncSceneVideo } from './menuScene.js';
 
 /**
  * Oyunun adı. Menüde tek yerden yazılır; başlığı değiştirmek için markup'a
@@ -67,6 +69,17 @@ export const BUILD_LABEL = `v0.1.0 · save ${SAVE_VERSION}`;
  * arasında dönüyor. Kalite 92'de fark görünmüyor, boyut yedide bire iniyor.
  */
 const SCENES = [
+  {
+    // Blender'da render edilmiş harita masası (scripts/art/menu_scene.py): masadaki maket
+    // oyunun kendi dünyası. Resim videonun ilk karesidir; video ui/menuScene.js'te erir.
+    src: 'assets/menu/scene/war-table.webp',
+    video: 'assets/menu/scene/war-table.webm',
+    position: '50% 50%',
+    filter: 'none',
+    theme: 'war-table',
+    label: 'War Table',
+    tagline: 'Every border on this table was drawn by someone who never saw it.',
+  },
   {
     src: 'assets/menu/main-menu.jpg',
     // Yanan kıyı şeridi resmin üst üçte birinde; merkezden kırpınca kesiliyor.
@@ -163,7 +176,8 @@ const SCENES = [
   },
 ];
 
-const SCENE_KEY = 'hexwar:menu-scene';
+// v2 (2026-11-29): harita masası eklendi; eski sayaç onu atlamasın, ilk açılış ondan başlar.
+const SCENE_KEY = 'hexwar:menu-scene-v2';
 
 /**
  * Sıradaki sahne indeksi. Sayaç depolamada tutulur — "sırayla" oturum içinde
@@ -360,6 +374,7 @@ export class MainMenu {
       art.style.objectPosition = scene.position;
       art.style.filter = scene.filter;
     }
+    syncSceneVideo(art, scene);
     // Metin sahneye bağlı: tek bir cümle sekiz resmin sekizinde birden durmuyor.
     this.motion?.setScene(scene);
     if (tagline && scene.tagline) tagline.textContent = scene.tagline;
@@ -408,9 +423,7 @@ export class MainMenu {
     el.resume.onclick = () => this.resume();
     el.random.onclick = () => {
       if (!this.confirmDiscard(el.random, 'random')) return;
-      this.game.newWorld();
-      this.close();
-      this.onWorldBuilt?.();
+      this.startWorld(() => this.game.newWorld());
     };
     el.create.onclick = () => this.showView('setup');
     // Menüdeki Settings oyunun TAM ayar penceresidir (Kerem 2026-11-23: "ana menüde settings
@@ -434,9 +447,7 @@ export class MainMenu {
         return;
       }
       this.pickerFrom = 'actions';
-      this.game.newWorld();
-      this.close();
-      this.onWorldBuilt?.();
+      this.startWorld(() => this.game.newWorld());
     };
     el.build.onclick = () => this.build();
     el.load.onclick = () => {
@@ -838,12 +849,42 @@ export class MainMenu {
     this.pickerFrom = 'setup';
     this.lastSeed = seed;
     this.stopPreview();
-    this.game.newWorld(seed, {
-      ...this.currentOptions(),
-      nationTotal: nations > 0 ? nations : null,
-    });
-    this.close();
-    this.onWorldBuilt?.();
+    const options = { ...this.currentOptions(), nationTotal: nations > 0 ? nations : null };
+    this.startWorld(() => this.game.newWorld(seed, options));
+  }
+
+  /**
+   * Yeni dünya PERDE ARKASINDA kurulur (ui/boot.js): üretim senkron ve saniyeler sürüyor,
+   * eskiden menü donup seçim ekranına ani kesiliyordu. Perde boyanır, dünya kurulur,
+   * seçim açılır, harita ısınır; sonra perde kalkar. Üretimin sırası ve zarı aynıdır.
+   */
+  async startWorld(make) {
+    if (this.building) return;
+    this.building = true;
+    try {
+      await boot.cover({ kicker: 'A new world', heading: 'Drawing the map of 1900', step: 'Charting the coastlines…', p: 0.2, photo: BOOT_PHOTO.world });
+      boot.step(null, 0.7, 5000);
+      make();
+      this.close();
+      this.onWorldBuilt?.();
+      boot.step('Founding the nations…', 0.85);
+      await boot.reveal([warmFor(this.game)]);
+    } catch (error) {
+      boot.finish();
+      throw error;
+    } finally {
+      this.building = false;
+    }
+  }
+
+  /** Menünün giriş sahnesi baştan: ilk açılışta perdenin arkasında oynayıp bitmişti. */
+  replayEntrance() {
+    if (!this.open_) return;
+    this.el.root.classList.remove('is-entering');
+    void this.el.root.offsetWidth;
+    this.el.root.classList.add('is-entering');
+    clearTimeout(this.enterTimer);
+    this.enterTimer = setTimeout(() => this.el.root.classList.remove('is-entering'), 2400);
   }
 
   /**
@@ -854,13 +895,17 @@ export class MainMenu {
     // Kayıtlar artık yuvalarda (IndexedDB, zaman uyumsuz); en yenisi yüklenir.
     // Ret nedeni yazılır: "no compatible save" sürüm farkını da, eksik veriyi
     // de aynı cümleyle geçiştiriyordu.
+    await boot.cover({ kicker: 'Archives', heading: 'Reading the dispatches', step: 'Unsealing the save…', p: 0.3, photo: BOOT_PHOTO.load });
     const result = await this.game.load();
     if (!result.ok) {
       this.el.loadNote.textContent = result.reason;
+      await boot.reveal();
       return;
     }
     this.resumable = true;
     this.close();
+    boot.step('Raising the colours…', 0.8, 3000);
+    await boot.reveal([warmFor(this.game)]);
   }
 
   /**
@@ -990,8 +1035,11 @@ export class MainMenu {
   resume() {
     const speed = this.resumeSpeed ?? 0;
     this.resumeSpeed = 0;
-    this.close();
-    if (speed > 0 && this.game.world && !this.game.turns?.victory) this.game.setSpeed(speed);
+    // Perde inip kalkar: menüden haritaya ani kesme olmasın (ui/boot.js).
+    boot.transition(() => {
+      this.close();
+      if (speed > 0 && this.game.world && !this.game.turns?.victory) this.game.setSpeed(speed);
+    }, { kicker: 'Imperial Eye', heading: 'Back to the desk', step: 'The cabinet reconvenes…', photo: BOOT_PHOTO.menu }, [warmFor(this.game)]);
   }
 
   close() {

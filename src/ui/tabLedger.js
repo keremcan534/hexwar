@@ -65,6 +65,18 @@ export function cellFor(id, s) {
   const x = s?.[id];
   if (!x) return { name: '', value: '—', fill: 0, kind: 'gauge', tone: '' };
   switch (id) {
+    case 'programme': {
+      // Harcanmamış yetki oyuncunun işidir (AUTO açıksa kabine hemen harcar).
+      const fill = x.total ? x.spent / x.total : 0;
+      if (x.open > 0 && x.bank >= 1) {
+        return { name: 'Reform ready', value: `${Math.floor(x.bank)} mandate`, short: `Reform (${Math.floor(x.bank)})`, fill, kind: 'progress', tone: 'warn', alert: true };
+      }
+      return {
+        name: x.party ?? 'Programme', value: `${x.spent} / ${x.total}`,
+        short: x.complete ? 'Complete' : x.weeksToNext != null ? `${x.spent}/${x.total} · ${weeks(x.weeksToNext)}` : `${x.spent} / ${x.total}`,
+        fill, kind: 'progress', tone: x.complete ? 'pos' : '',
+      };
+    }
     case 'construction': {
       // KALKINMA: fon sıradaki kademeye biriktirir, bedele yetince kademe
       // kendiliğinden alınır (econ/investment.js). Dolgu fonun bedele oranı,
@@ -252,6 +264,14 @@ export function tabLedgerTip(id, s = latest) {
   const rows = [];
   const row = (label, value, tone = '') => rows.push({ label, value, tone });
   switch (id) {
+    case 'programme':
+      row('Governing party', x.party ?? '—');
+      row('Mandate', `${x.bank.toFixed(1)}${x.complete ? ' · programme complete' : ` · +${x.perYear.toFixed(1)} a year${x.weeksToNext != null ? ` · next in ${weeks(x.weeksToNext)}` : ''}`}`, x.open > 0 && x.bank >= 1 ? 'warn' : '');
+      row('Programme', `${x.spent} of ${x.total} reforms`);
+      if (x.open > 0 && x.bank >= 1) row('Ready to adopt', `${x.open} reform${x.open === 1 ? '' : 's'}`, 'warn');
+      row('Enshrined', `${x.enshrined} of 8 · work whoever governs`);
+      if (x.asleep) row('Asleep', `${x.asleep} ranks of parties out of office`);
+      break;
     case 'construction':
       if (x.next) {
         row(`Next: ${x.next.province} → level ${x.next.level}`,

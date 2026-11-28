@@ -13,6 +13,10 @@
   <!-- Stil sırası katmanlıdır: taban dosyalar kendi aralarında eski sırayla
        çalışır, kaplama (src/skin.css) onların seçici gücüne bakmadan kazanır.
        Düğme ve panel malzemesi böylece tek dosyadan değişir (bkz. skin.css). -->
+  <!-- Açılış perdesi (ui/boot.css): katmansız ve zincirden ÖNCE; ilk boyamada perde hazır,
+       boş HUD iskeleti hiç görünmez. data-light-copy: tema çevirisi bu dosyayı atlar. -->
+  <link rel="stylesheet" href="src/ui/boot.css" data-light-copy="boot" />
+  <link rel="preload" as="image" href="assets/menu/eye-mark.png" />
   <style id="css-cascade">
     /* light-*: açık temanın çevrilmiş kopyaları; dark-*: koyu temanın yazı
        tabanı (ikisi de ui/theme.js, aynı anda yalnız biri takılır). Önemli
@@ -24,16 +28,23 @@
     @import url('src/overview.css') layer(base);
     @import url('src/ui/frontPlates.css') layer(base);
     @import url('src/diplomacy.css') layer(base);
+    @import url('src/crises.css') layer(base);
     @import url('src/skin.css') layer(skin);
     /* Bileşen kaplamaları: skin.css'ten sonra, aynı katmanda (eşit güçte
        sonra gelen kazanır). Üst bölge, ekran düzeltmeleri, ülke dosyası, komut. */
     @import url('src/hud.css') layer(skin);
     @import url('src/ui/screens-fix.css') layer(skin);
     @import url('src/ui/dossier.css') layer(skin);
+    @import url('src/ui/peace.css') layer(skin);
     @import url('src/ui/command.css') layer(skin);
     @import url('src/ui/tech.css') layer(skin);
+    @import url('src/ui/programme.css') layer(skin);
     @import url('src/ui/replay.css') layer(skin);
     @import url('src/ui/newspaper.css') layer(skin);
+    @import url('src/ui/tooltip.css') layer(skin);
+    @import url('src/ui/warDetail.css') layer(skin);
+    @import url('src/ui/eventCard.css') layer(skin);
+    @import url('src/ui/signature.css') layer(skin);
     @import url('src/picker.css') layer(skin);
     @import url('src/menu.css') layer(skin);
     @import url('src/settings.css') layer(skin);
@@ -42,6 +53,29 @@
   </style>
 </head>
 <body>
+  <!-- AÇILIŞ VE YÜKLEME PERDESİ (ui/boot.js): intro, dünya kurulurken ve oyuna girerken
+       yükleme ekranı. Büyük modül ağacı inene dek bu durur; hazır olunca soluklaşır. -->
+  <div id="boot" data-state="intro" aria-live="polite">
+    <i class="boot-grain" aria-hidden="true"></i>
+    <div class="boot-intro" aria-hidden="true">
+      <img class="boot-mark" src="assets/menu/eye-mark.png" alt="" draggable="false" />
+      <span class="boot-eyebrow">The Age of Steel · 1900 – 1945</span>
+      <h1 class="boot-title">Imperial Eye</h1>
+      <img class="boot-rule" src="assets/ui/crest/divider.webp" alt="" draggable="false" />
+      <span class="boot-skip">Click to skip</span>
+    </div>
+    <div class="boot-load">
+      <img class="boot-photo" alt="" draggable="false" decoding="async" />
+      <i class="boot-veil" aria-hidden="true"></i>
+      <div class="boot-panel">
+        <span class="boot-kicker">Imperial Eye</span>
+        <h2 class="boot-heading"></h2>
+        <span class="boot-step"></span>
+        <span class="boot-gauge" role="progressbar" aria-label="Loading"><i></i></span>
+        <span class="boot-tip"></span>
+      </div>
+    </div>
+  </div>
   <!-- Hibrit su: WebGL2 katmanı haritanın ALTINDA. Canvas2D deniz karelerini
        boş bırakır, su buradan görünür, kara dolgusu üstünü kapatır
        (bkz. src/render/waterGL.js). WebGL2 yoksa bu tuval boş kalır ve
@@ -87,32 +121,33 @@
          çubuğun sağ boşluğu elle tahmin edilmek zorundaydı ve tahmin tutmayınca
          kaynak değerleri saatin altında kırpılıyordu. -->
     <div class="topbar-side topbar-right">
-      <!-- SAAT BİRİMİ: takvim yaprağı + yıl/durum + telgraf kadranı, süslü
-           pirinç kasada (styles.css "SAAT: TAKVİM YAPRAĞI"). Seçilen hıza kadar
-           olan lambalar yanar; ibre seçili hıza döner. -->
-      <div class="turn-control" id="turn-control">
-        <!-- Takvim yaprağı: ay bandı + gün. Tam tarih aria-label'da (hud.js renderDate). -->
-        <span class="tc-cal" id="turn-cal" role="img" aria-label="1 JAN 1836"><b class="tc-month" id="turn-month">JAN</b><b class="tc-day" id="turn-day">1</b></span>
-        <span class="turn-badge">
-          <b id="turn-value">1836</b>
-          <small class="turn-status" id="turn-status">Paused</small>
+      <!-- DÜNYA KRİZLERİ (TASARIM §19): HOI4'ün dünya gerginliği küresi. Resmi dört kademedir
+           (assets/ui/crisis, Codex fotoğrafı; CSS ışıması değil), hud.js renderGlobe yazar. -->
+      <button class="crisis-globe" id="btn-crises" type="button" aria-label="World crises" data-tip="text" data-tip-text="World crises" hidden>
+        <img id="crisis-globe-img" src="assets/ui/crisis/globe-0.webp" alt="" aria-hidden="true" draggable="false">
+        <b class="crisis-count" id="crisis-count" hidden>0</b>
+      </button>
+      <!-- SAAT BİRİMİ (2026-11-28, Kerem konsept B): koyu çelik levhada döner rakam sayacı
+           (gün | ay | yıl), altında durum satırı, beş pirinç hız kolu, oynat/duraklat şalteri
+           ve +/− düğmeleri. Parçalar fotoğraf gerçekliğinde (Codex, assets/ui/clock3; 2026-11-29);
+           rakamlar ve ay HTML'dir. hud.css "DÖNER SAYAÇ". JS yalnız
+           .active (seçili kol) ve kökte .is-paused yazar; tarih değişen pencere döner. -->
+      <div class="clk" id="turn-control">
+        <span class="clk-counter" id="turn-cal" role="img" aria-label="1 JAN 1836">
+          <span class="clk-win clk-day"><b id="turn-day">1</b></span>
+          <span class="clk-win clk-month"><b id="turn-month">JAN</b></span>
+          <span class="clk-win clk-year"><b id="turn-value">1836</b></span>
         </span>
-        <!-- Telgraf kadranı: beş hız lambası yayın üstünde, ibre seçili hıza döner
-             (CSS :has ile, JS yalnız .active/.lit yazar); ortadaki topuz duraklat. -->
-        <span class="tc-dial">
-          <i class="tc-face" aria-hidden="true"></i>
-          <span class="time-controls" role="group" aria-label="Game speed">
-            <button class="time-btn time-notch" data-speed="1" aria-label="Normal speed" data-tip="time" data-tip-arg="1"><i></i></button>
-            <button class="time-btn time-notch" data-speed="2" aria-label="Fast" data-tip="time" data-tip-arg="2"><i></i></button>
-            <button class="time-btn time-notch" data-speed="4" aria-label="Very fast" data-tip="time" data-tip-arg="4"><i></i></button>
-            <button class="time-btn time-notch" data-speed="6" aria-label="Rapid" data-tip="time" data-tip-arg="6"><i></i></button>
-            <button class="time-btn time-notch" data-speed="8" aria-label="Fastest" data-tip="time" data-tip-arg="8"><i></i></button>
-          </span>
-          <i class="tc-needle" aria-hidden="true"></i>
-          <button class="time-btn time-pause active" id="btn-pause" aria-label="Pause or resume" data-tip="time" data-tip-arg="0"><img class="ico-pause ui-art" src="assets/icons/ui-art/pause.webp" alt="" aria-hidden="true" draggable="false"><img class="ico-play ui-art" src="assets/icons/ui-art/play.webp" alt="" aria-hidden="true" draggable="false"></button>
+        <small class="clk-status" id="turn-status">Paused</small>
+        <span class="clk-bank" role="group" aria-label="Game speed">
+          <button class="clk-lever" data-speed="1" aria-label="Normal speed" data-tip="time" data-tip-arg="1"><i>1</i></button>
+          <button class="clk-lever" data-speed="2" aria-label="Fast" data-tip="time" data-tip-arg="2"><i>2</i></button>
+          <button class="clk-lever" data-speed="4" aria-label="Very fast" data-tip="time" data-tip-arg="4"><i>3</i></button>
+          <button class="clk-lever" data-speed="6" aria-label="Rapid" data-tip="time" data-tip-arg="6"><i>4</i></button>
+          <button class="clk-lever" data-speed="8" aria-label="Fastest" data-tip="time" data-tip-arg="8"><i>5</i></button>
         </span>
-        <!-- Hız adımı: + / − tuşlarının düğmesi (Kerem: "saat tıklama açısından küçük, + − tuşları yok"). -->
-        <span class="tc-steps" role="group" aria-label="Speed step"><button type="button" class="tc-step" data-speed-step="1" aria-label="Faster" data-tip="text" data-tip-text="Faster&#10;Shortcut: +">+</button><button type="button" class="tc-step" data-speed-step="-1" aria-label="Slower" data-tip="text" data-tip-text="Slower&#10;Shortcut: −">−</button></span>
+        <button class="clk-switch" id="btn-pause" aria-label="Pause or resume" data-tip="time" data-tip-arg="0"></button>
+        <span class="clk-steps" role="group" aria-label="Speed step"><button type="button" class="clk-step plus" data-speed-step="1" aria-label="Faster" data-tip="text" data-tip-text="Faster&#10;Shortcut: +"></button><button type="button" class="clk-step minus" data-speed-step="-1" aria-label="Slower" data-tip="text" data-tip-text="Slower&#10;Shortcut: −"></button></span>
       </div>
       <button class="icon-btn" id="btn-settings" aria-label="Settings" title="Settings"><img class="ui-art" src="assets/icons/ui-art/menu.webp" alt="" aria-hidden="true" draggable="false"></button>
     </div>
@@ -129,7 +164,7 @@
        ayrı başlık satırı gereksiz). -->
   <nav class="tab-bar" id="tab-bar" aria-label="National management">
     <div class="tab-list">
-      <button data-screen="construction" data-tip="tab" data-tip-arg="construction"><b>Development</b></button>
+      <button data-screen="programme" data-tip="tab" data-tip-arg="programme"><b>Programme</b></button>
       <button data-screen="industry" data-tip="tab" data-tip-arg="industry"><b>Factories</b></button>
       <button data-screen="trade" data-tip="tab" data-tip-arg="trade"><b>Trade</b></button>
       <button data-screen="budget" data-tip="tab" data-tip-arg="budget"><b>Economy</b></button>
@@ -568,6 +603,8 @@
        kurulmalı. Bağlayıcı main.js'ten SONRA gelir. ?deniz=0 ile ikisi de
        hiçbir şey yapmaz ve oyun bugünkü hâliyle açılır. -->
   <script src="lab/dev-kanca.js"></script>
+  <!-- Perde denetçisi bağımlılıksızdır, büyük ağaçtan önce koşar (intro modüller inerken oynar). -->
+  <script type="module" src="src/ui/boot.js"></script>
   <script type="module" src="src/main.js"></script>
   <script type="module" src="lab/entegre.js"></script>
 </body>

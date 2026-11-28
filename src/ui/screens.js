@@ -7,14 +7,8 @@ import { canAfford, pay } from '../game/cities.js';
 import {
   MIN_WAR_TURNS, ULTIMATUM_WEEKS, atWar, crisisLeft, nationStrength, overlordOf, relation, truceLeft, warBlockers,
 } from '../game/diplomacy.js';
-import {
-  LAND_FLOOR, PEACE_TERMS, buildOffer, capitalProvinceOf, concedeKeyForTile, crushingVictory, protectedCapital,
-  demandKeyForTile, demandLimitFor, occupiedProvincesOf,
-  offerCost, offerRefusal, provinceFromKey, provinceKeyOf, provinceWarCost, signPeace,
-  termAvailable, warGoalOf, warScore,
-} from '../game/peace.js';
+import { buildOffer, concedeKeyForTile, demandKeyForTile, occupiedProvincesOf, signPeace } from '../game/peace.js';
 import { INFAMY_COALITION } from '../game/infamy.js';
-import { controllerOf } from '../game/control.js';
 import { callToArms } from '../game/mobilization.js';
 import { maxHpOf, menUnderArms, organizationOf, soldiersOf } from '../game/units.js';
 import { provinceName } from '../game/provinces.js';
@@ -50,9 +44,8 @@ import {
 import {
   TECH_ZOOMS, defaultInspect, researchRateLines, techGrid, techInspector, technologyScreen,
 } from './technologyScreen.js';
-import { depositsOf } from '../game/econ/deposits.js';
 import { kpiArt, resourceArt } from './icons/art.js';
-import { TAB_GLYPH, TERM_GLYPH, glyph } from './icons/glyphs.js';
+import { TAB_GLYPH, glyph } from './icons/glyphs.js';
 import { motionOn } from './motion.js';
 import { syncChronicleReplay } from './replayPlayer.js';
 import { localRect, toLocal } from './uiScale.js';
@@ -63,6 +56,7 @@ import {
   renderCultures, renderIndustry, renderPolitics, renderPopulation, renderTrade,
 } from './stateScreens.js';
 import { bindPolicyScreen, renderPolicies } from './policyScreen.js';
+import { bindProgrammeScreen, programmeKey, renderProgramme } from './programmeScreen.js';
 import { quietScroll, refreshTooltips } from './tooltip.js';
 import { renderNationOverview, trackOverviewEvents } from './nationOverview.js';
 import { autoPill as pillHtml, kpi as kitKpi, kpiRow as kitKpiRow, panel as kitPanel, spark as kitSpark, tipAttr } from './kit.js';
@@ -71,9 +65,8 @@ import { SAVE_VERSION, exportSaveText, importSaveText, readableVersion } from '.
 import { LEGACY_SLOT, MAX_MANUAL, deleteSave, listSaves, manualCount } from '../game/saveStore.js';
 import { diplomacyView } from '../game/diplomacyView.js';
 import { bindDiplomacyScreen, renderDiplomacyScreen, renderDossierScreen } from './diplomacyScreen.js';
-import { leaderByline, leaderPhoto } from './leaderPortrait.js';
-import { warOverview, worldConflicts } from '../game/warView.js';
-import { conflictDetailHtml, conflictFocusTile } from './warDetail.js';
+import { bindCrisisScreen, renderCrisisScreen } from './crisisScreen.js';
+import { peaceOfferCard, peaceTermList, renderPeace, sealTreaty } from './peaceScreen.js';
 
 /** Ekranın kapanış geçişi (styles.css §6 .screen.hidden) bitene kadar gövde kalır. */
 const SCREEN_CLOSE_MS = 220;
@@ -82,6 +75,7 @@ const AUTO_SCOPE = {
   economy: 'Feeding & bills',
   trade: 'Trade law',
   reforms: 'Laws & advisors',
+  programme: 'Party reforms',
   recruitment: 'Regiments',
   research: 'Next research',
   diplomacy: 'Foreign ministry',
@@ -96,8 +90,11 @@ const AUTO_SCOPE = {
  * Sekme karesinin köşesinde tuşu yazılıdır (Kerem 2026-11-20: "F1-F5 tuşlarına atanabilir";
  * atanmışlardı ama hiçbir yerde görünmüyordu).
  */
+// F1 parti programıdır (2026-11-28, TASARIM §20): Development sekmesi kalktı (kalkınma
+// Economy'deki fon panelinde: öncelik + odak AUTO'su), tuşu ağaca geçti. Ekran kodu
+// (render_construction) yerinde, sekmesi ve tuşu yok.
 export const TAB_KEYS = {
-  F1: 'construction', F2: 'industry', F3: 'trade', F4: 'budget', F5: 'military',
+  F1: 'programme', F2: 'industry', F3: 'trade', F4: 'budget', F5: 'military',
   F6: 'population', F7: 'cultures', F8: 'politics', F9: 'technology', F10: 'chronicle',
 };
 
@@ -109,7 +106,7 @@ const TAB_PHOTOS = {
   construction: 'invested', industry: 'industry', trade: 'exports', budget: 'bills',
   military: 'standing-army', population: 'population', cultures: 'peoples',
   politics: 'government', technology: 'researching', chronicle: 'entries',
-  diplomacy: 'allies', policies: 'commitments',
+  diplomacy: 'allies', policies: 'commitments', programme: 'government',
 };
 
 /**
@@ -118,7 +115,7 @@ const TAB_PHOTOS = {
  */
 const TAB_MEDALS = new Set([
   'construction', 'industry', 'trade', 'budget', 'military', 'population',
-  'cultures', 'politics', 'technology', 'chronicle', 'diplomacy', 'navy', 'policies',
+  'cultures', 'politics', 'technology', 'chronicle', 'diplomacy', 'navy', 'policies', 'programme',
 ]);
 
 /** İki-tık onayının ömrü (bkz. Screens.armConfirm). */
@@ -126,6 +123,7 @@ export const CONFIRM_MS = 8000;
 
 const TITLES = {
   policies: 'State Policies',
+  programme: 'Party Programmes',
   nation: 'Nation Overview',
   construction: 'Development',
   industry: 'Industry & Production',
@@ -136,6 +134,7 @@ const TITLES = {
   politics: 'Government',
   peace: 'Peace Talks',
   diplomacy: 'Diplomacy',
+  crises: 'World Crises',
   dossier: 'Foreign Power',
   trade: 'Resources & Trade',
   technology: 'Technology',
@@ -661,6 +660,11 @@ export class Screens {
     return renderDossierScreen(this, me);
   }
 
+  /** Dünya krizleri: sağ üstteki küreden (TASARIM §19). */
+  render_crises(me) {
+    return renderCrisisScreen(this, me);
+  }
+
 
   /** Kayıt ekranının düğmeleri. Yükle, üstüne yaz ve sil geri alınmaz: ilk tık onay ister. */
   bindSaves(game) {
@@ -766,6 +770,11 @@ export class Screens {
     this.game.renderer.setPeaceMode(
       this.game.turns.playerNation, targetId, this.peaceSelection,
     );
+    // Kamera masaya gelir: en pahalı işgal (yoksa düşmanın başkenti). Masa
+    // haritadan tıklatır, ama düşman ekranın dışındaysa oyuncu onu arıyordu.
+    const front = occupiedProvincesOf(this.game.world, this.game.turns.playerNation, targetId)[0]?.province.center
+      ?? this.game.world.nations[targetId]?.capital;
+    if (front && this.game.camera?.centerOn) this.game.camera.centerOn(front.x, front.y);
     this.game.requestRender();
     this.open('peace');
   }
@@ -851,220 +860,19 @@ export class Screens {
       ${memoryRows ? `<ul class="dossier-memory">${memoryRows}</ul>` : ''}`;
   }
 
+  /** Barış masası: çizim ui/peaceScreen.js'te (antlaşma, skor dökümü, talepler). */
   render_peace(me) {
-    const world = this.game.world;
-    const target = world.nations[this.peaceTarget];
-    if (!target || !atWar(world, me.id, target.id)) {
-      return '<p class="empty">Select an active war from the war bar to open peace talks.</p>';
-    }
-    const selection = this.peaceSelection;
-    const offer = {
-      demands: [...selection.demands],
-      concessions: [...selection.concessions],
-      terms: [...selection.terms],
-    };
-    const score = warScore(world, me.id, target.id);
-    const cost = offerCost(world, offer);
-    const refusal = offerRefusal(world, me.id, target.id, offer);
-    const acceptable = refusal === null;
-    const budget = Math.max(0, score);
-    const cost0 = cost;
-    // Masanın iki sınırı: bütçe (fiyatlar toplamı skoru aşamaz) ve küme
-    // tavanı; ekran ikisini de peace.js'ten okur, kendisi hesap kurmaz.
-    const crushing = crushingVictory(world, me.id, target.id);
-    const limit = demandLimitFor(world, me.id, target.id, score);
-    // NE URETIYOR? Masa il adi ve hex sayisi veriyordu; oyuncu sulfur kumesini
-    // sigir kumesi sanip aldi (kor oyun testi: Zelfell/Norrfell). Kaynak
-    // etiketi her satirda durur.
-    // Hex kaynaklari: kume birden cok mal cikarir; en cok hex tutan ikisi.
-    const rgoOf = (province) => {
-      if (!province?.econ) return '';
-      const lines = depositsOf(province).slice(0, 2)
-        .map((line) => (RESOURCES[line.id] ? `${resourceArt(line.id, 'xs')} ${RESOURCES[line.id].name}` : null))
-        .filter(Boolean);
-      return lines.length ? ` · ${lines.join(', ')}` : '';
-    };
-    const list = (keys, kind) => (keys.length ? keys.map((key) => {
-      const province = provinceFromKey(world, key);
-      if (!province) return '';
-      const starred = province.tileIdx.some((idx) => world.tiles[idx].city);
-      return `<div class="peace-tile ${kind}">
-        <span>${esc(province.name)}${starred ? ` ${glyph('star-on', 'ctl')}` : ''} · ${province.tileIdx.length} hex${rgoOf(province)}</span>
-        <b>${provinceWarCost(world, province)}</b>
-        <button class="peace-drop" data-drop-tile="${esc(key)}" data-drop-kind="${kind}" title="Remove">${glyph('close', 'ctl')}</button>
-      </div>`;
-    }).join('') : '');
-
-    /**
-     * ALINABILECEKLER LISTESI.
-     *
-     * Eski ekran yalnizca SECILENLERI gosteriyordu; secilecek bir sey yoksa
-     * tek yazdigi "Click states on the map." idi. Yani oyuncuya masada ne
-     * oldugu hic soylenmiyordu: 160x96'lik haritada kirmizi kume aramak,
-     * hangisinin kac ettigini tek tek tiklayarak ogrenmek zorundaydi.
-     * Isgal edilmis kumeler zaten hesaplanıyor (peace.js occupiedProvincesOf);
-     * ekran artik onu basiyor.
-     */
-    const takeable = () => {
-      const held = occupiedProvincesOf(world, me.id, target.id)
-        .filter((entry) => !selection.demands.has(provinceKeyOf(entry.province)));
-      // İşgal edilmiş başkent listede yoksa oyuncu nedenini görmeli; ezici
-      // zaferde listededir ve sonucu da yazılır (peace.protectedCapital).
-      const capital = capitalProvinceOf(world, target.id);
-      const capitalHeld = capital && capital.tileIdx.some((idx) => controllerOf(world.tiles[idx]) === me.id);
-      const capitalNote = !capitalHeld ? ''
-        : !protectedCapital(world, me.id, target.id)
-          ? `<p class="empty">Crushing victory: ${esc(capital.name)}, ${esc(target.name)}'s capital, is on the table. Take everything and the state is annexed; leave land and its capital moves there.</p>`
-          : `<p class="empty">${esc(capital.name)} is ${esc(target.name)}'s capital: a peace treaty does not erase a state. Hold it and half their land for a crushing victory, or vassalize them (Terms).</p>`;
-      if (!held.length) {
-        return `<p class="empty">${offer.demands.length
-          ? 'Every occupied state is already on the table.'
-          : `Nothing to demand yet — occupy ${esc(target.name)}'s provinces first.`}</p>${capitalNote}`;
-      }
-      // Kendi sinirima komsu olan kume once gelir: bitisik alinan toprak
-      // haritayi temiz birakir (bkz. peace.js contiguousPick).
-      const mineAdjacent = (province) => (province.neighbors ?? [])
-        .some((id) => world.provinces[id]?.owner === me.id
-          || selection.demands.has(provinceKeyOf(world.provinces[id] ?? {})));
-      return held.map(({ province, cost, share }) => {
-        const key = provinceKeyOf(province);
-        const starred = province.tileIdx.some((idx) => world.tiles[idx].city);
-        const near = mineAdjacent(province);
-        // Satın alınabilir: kalan bütçeye sığar VE küme tavanı dolmadı.
-        const afford = cost <= budget - cost0 && offer.demands.length < limit;
-        return `<button class="peace-offer-row${near ? ' adjacent' : ''}"
-          data-take-tile="${esc(key)}" title="${esc(province.name)} — ${cost} war score">
-          <span class="por-name">${esc(province.name)}${starred ? ` ${glyph('star-on', 'ctl')}` : ''}</span>
-          <span class="por-meta">${province.tileIdx.length} hex${rgoOf(province)} · ${Math.round(share * 100)}% held${
-  near ? ' · borders you' : ''}</span>
-          <b class="por-cost${afford ? '' : ' res-neg'}">${cost}</b>
-        </button>`;
-      }).join('') + capitalNote;
-    };
-
-    const tab = ['give', 'terms'].includes(this.peaceTab) ? this.peaceTab : 'take';
-    // SAVAS HEDEFI MASANIN BASINDA. Bu savas neden acildi, hedef elimde mi,
-    // masaya koydum mu -- uc soru, tek satir. Hedefsiz savas (eski kayitlar,
-    // cagriyla acilmis savas) bandi hic gostermez.
-    const goal = warGoalOf(world, me.id, target.id);
-    const goalBand = (() => {
-      if (!goal) return '';
-      const key = provinceKeyOf(goal);
-      const onTable = selection.demands.has(key);
-      const held = occupiedProvincesOf(world, me.id, target.id)
-        .some((entry) => entry.province.id === goal.id);
-      const lost = goal.owner !== target.id;
-      const state = lost
-        ? { cls: 'done', text: 'already yours' }
-        : onTable ? { cls: 'done', text: 'on the table' }
-          : held ? { cls: 'ready', text: 'occupied — demand it' }
-            : { cls: 'open', text: 'not occupied yet' };
-      return `<div class="peace-goal ${state.cls}">
-        <span class="pg-label">War goal</span>
-        <b class="pg-name">${esc(goal.name)}${rgoOf(goal)}</b>
-        <span class="pg-state">${state.text}</span>
-        ${!onTable && held && !lost
-    ? `<button class="pg-add" data-take-tile="${esc(key)}">Add</button>` : ''}
-      </div>`;
-    })();
-
-    return `<div class="card peace-head">
-      ${goalBand}
-      <div class="peace-score">
-        <span><small>War score against ${esc(target.name)}</small>
-          <b class="${score >= 0 ? 'res-pos' : 'res-neg'}">${score >= 0 ? '+' : ''}${score}</b></span>
-        <span><small>Demanded</small><b>${cost}</b></span>
-        <span><small>Budget</small><b>${budget}</b></span>
-      </div>
-      <div class="meter peace-meter"><i class="${cost > budget ? 'over' : ''}"
-        style="width:${budget > 0 ? Math.min(100, (cost / budget) * 100).toFixed(1) : (cost > 0 ? 100 : 0)}%"></i></div>
-      <p class="hint ${acceptable ? '' : 'res-warn'}">${acceptable
-    ? 'They will sign this treaty.' : esc(refusal)}</p>
-      <div class="ldr-table">${leaderPhoto(target.leader, 'sm')}${leaderByline(target.leader)}</div>
-      <div class="row-buttons">
-        <button class="k-btn primary" data-sign-peace="1" ${acceptable ? '' : 'disabled'}>
-          ${offer.demands.length || offer.concessions.length ? 'Sign treaty' : 'Sign white peace'}</button>
-        <button class="k-btn" data-fill-peace="1" ${budget > 0 ? '' : 'disabled'}
-          ${tipAttrText('Best deal\nFill the war score: occupied states first, borders yours before islands, the rest as terms — the same rule the AI uses.')}>Best deal</button>
-        <button class="k-btn" data-clear-peace="1">Clear</button>
-      </div>
-    </div>
-    <div class="sub-tabs peace-tabs">
-      <button data-peace-tab="take" class="${tab === 'take' ? 'active' : ''}">Demand<em>${offer.demands.length}</em></button>
-      <button data-peace-tab="give" class="${tab === 'give' ? 'active' : ''}">Concede<em>${offer.concessions.length}</em></button>
-      <button data-peace-tab="terms" class="${tab === 'terms' ? 'active' : ''}">Terms<em>${offer.terms.length}</em></button>
-    </div>
-    <div class="card">
-      <div class="card-head"><h3>${tab === 'take' ? `Demands from ${esc(target.name)}`
-    : tab === 'give' ? 'States you offer' : 'Additional terms'}</h3>
-        <small>${tab === 'take'
-    ? (limit > 0
-      ? `${Math.max(0, budget - cost)} of ${budget} war score left · up to ${limit} ${limit === 1 ? 'state' : 'states'}${crushing ? ' (crushing victory)' : ''} · click a row or the map`
-      : `war score ${LAND_FLOOR} lets you demand a state — terms only for now`)
-    : tab === 'give' ? 'giving land lowers the price of the treaty'
-      : 'terms that do not move borders'}</small></div>
-      ${tab === 'terms' ? this.peaceTermList(world, me, target)
-    : tab === 'give' ? (list(offer.concessions, 'give')
-      || '<p class="empty">Click your own states on the map to offer them.</p>')
-      : `${list(offer.demands, 'take')}
-         <div class="peace-avail-head">Occupied — available to demand</div>
-         ${takeable()}`}
-    </div>`;
+    return renderPeace(this, me);
   }
 
-  /** Toprak dışı şartlar. Uygulanamayanlar sebebiyle birlikte kapalı görünür. */
+  /** Toprak dışı şartlar (peaceScreen.peaceTermList). */
   peaceTermList(world, me, target) {
-    return Object.values(PEACE_TERMS).map((term) => {
-      const picked = this.peaceSelection.terms.has(term.id);
-      const usable = termAvailable(world, me.id, target.id, term.id);
-      const why = term.id === 'VASSALIZE'
-        ? 'They are not weak enough to vassalise: be 2.5 times stronger, or hold their capital and half their land.'
-        : 'They have no foreign-culture provinces.';
-      return `<button class="peace-term ${picked ? 'picked' : ''}" data-peace-term="${term.id}"
-        ${usable ? '' : 'disabled'} title="${esc(usable ? term.desc : why)}">
-        <span class="peace-term-icon">${glyph(TERM_GLYPH[term.id])}</span>
-        <span class="peace-term-body"><b>${esc(term.name)}</b>
-          <small>${esc(usable ? term.desc : why)}</small></span>
-        <span class="peace-term-cost">${term.cost}</span>
-      </button>`;
-    }).join('');
+    return peaceTermList(this, me, target);
   }
 
-  /**
-   * Masaya düşen YZ teklifi. Oyuncunun kendi masasında gördüğü bilgilerin
-   * aynısını gösterir — ne alınıyor, ne veriliyor, karşılığında hangi şartlar —
-   * yoksa "kabul et" kör bir bahis olur.
-   */
+  /** Masaya düşen YZ teklifi (diplomasi ekranı da basar; peaceScreen.peaceOfferCard). */
   peaceOfferCard(entry) {
-    const world = this.game.world;
-    const from = world.nations[entry.from];
-    const offer = entry.offer;
-    const tileLine = (keys, label) => (keys?.length ? `<div class="offer-line">
-      <small>${label}</small><span>${keys.map((key) => {
-    const province = provinceFromKey(world, key);
-    if (!province) return '';
-    const starred = province.tileIdx.some((idx) => world.tiles[idx].city);
-    return `${esc(province.name)}${starred ? ` ${glyph('star-on', 'ctl')}` : ''} (${provinceWarCost(world, province)})`;
-  }).join(' · ')}</span></div>` : '');
-    const terms = offer.terms?.length ? `<div class="offer-line"><small>Terms</small>
-      <span>${offer.terms.map((id) => `${glyph(TERM_GLYPH[id], 'inline')} ${esc(PEACE_TERMS[id].name)}`)
-    .join(' · ')}</span></div>` : '';
-    const white = !offer.demands?.length && !offer.concessions?.length && !terms;
-    // Teklifin bedeli oyuncunun gözünden: pozitif sayı "bu kadarını veriyorum".
-    const cost = offerCost(world, offer);
-    return `<div class="card peace-offer">
-      <div class="card-head"><h3>${esc(from.name)} proposes peace</h3>
-        <small>their war score ${warScore(world, entry.from, this.me.id)} · costs you ${cost}</small></div>
-      <div class="ldr-table">${leaderPhoto(from.leader, 'sm')}${leaderByline(from.leader)}</div>
-      ${white ? '<p class="hint">A white peace: the borders stay exactly where they are.</p>' : ''}
-      ${tileLine(offer.demands, 'They annex')}
-      ${tileLine(offer.concessions, 'They cede to us')}
-      ${terms}
-      <div class="row-buttons">
-        <button class="k-btn primary" data-accept-offer="${entry.id}">Accept terms</button>
-        <button class="k-btn" data-reject-offer="${entry.id}">Fight on</button>
-      </div>
-    </div>`;
+    return peaceOfferCard(this, entry);
   }
 
   // --- Ülke özeti: bayrağa dokununca açılan stratejik durum ekranı ---
@@ -1555,6 +1363,11 @@ export class Screens {
     return renderPolitics(this.game, me, this.uc);
   }
 
+  /** Parti programı (F1, TASARIM §20): dört partinin tek ağacı. */
+  render_programme(me) {
+    return renderProgramme(this.game, me, this.prg ??= { inspect: null });
+  }
+
   // --- Diplomasi: ilişki listesi ve savaş/barış eylemleri ---
   /**
    * KAYITLAR. Eskiden World Settings'te tek yuvaya yazan iki düğme vardı:
@@ -1609,11 +1422,6 @@ export class Screens {
 
   render_diplomacy(me) {
     return renderDiplomacyScreen(this, me);
-  }
-
-  /** Savaşın ayrıntı paneli: gövde ui/warDetail.js'te (sağ üst panelle ortak). */
-  conflictPanel(c) {
-    return kitPanel(`${c.attackers[0].name} vs ${c.defenders[0].name}`, conflictDetailHtml(this.game.world, c), { sub: 'war details', cls: 'dip-cpanel' });
   }
 
   // --- Ticaret: tek dünya pazarı, ülke bazlı haftalık mal akışı ---
@@ -1712,6 +1520,7 @@ export class Screens {
     if (this.active === 'construction') return constructionKey(this, event);
     if (this.active === 'industry') return industryKey(this, event);
     if (this.active === 'technology') return this.techKey(event);
+    if (this.active === 'programme') return programmeKey(this, event);
     return false;
   }
 
@@ -1797,7 +1606,9 @@ export class Screens {
     if (this.active === 'military') this.bindMilitary();
     bindStateScreens(this);
     bindPolicyScreen(this);
+    bindProgrammeScreen(this);
     if (this.active === 'diplomacy' || this.active === 'dossier') bindDiplomacyScreen(this);
+    if (this.active === 'crises') bindCrisisScreen(this);
     for (const btn of this.el.body.querySelectorAll('[data-embargo]')) {
       btn.onclick = () => {
         declareEmbargo(game, me, Number(btn.dataset.embargo));
@@ -1972,12 +1783,20 @@ export class Screens {
     }
     const sign = this.el.body.querySelector('[data-sign-peace]');
     if (sign) {
-      sign.onclick = () => {
+      sign.onclick = async () => {
+        if (this.signing) return;
         const offer = {
           demands: [...this.peaceSelection.demands],
           concessions: [...this.peaceSelection.concessions],
           terms: [...this.peaceSelection.terms],
         };
+        // Antlaşmaya oyuncunun işareti basılır/yazılır (ui/signature.js), imza ondan sonra.
+        this.signing = true;
+        try {
+          await sealTreaty(game, this.el.body.querySelector('.pz-treaty'));
+        } finally {
+          this.signing = false;
+        }
         if (!signPeace(game, me.id, this.peaceTarget, offer)) return;
         // Kart BURADAN BASILMAZ: barisin tek sahibi peace.js'tir (sartlari ve
         // devredilen kumeleri o biliyor). Ucuncu bir satir eklemek ayni baris
@@ -2116,27 +1935,10 @@ export class Screens {
         el.click();
       };
     }
-    // Dünya savaşının ayrıntı paneli (Wars süzgeci, World wars listesi, sağ üst panel).
+    // Savaşın ayrıntısı (Wars süzgeci, World wars ve Our wars kartları): savaş odası
+    // ekranın üstünde açılır (ui/warDock.js, 'war-room' olayı); masa yerinde kalır.
     for (const btn of this.el.body.querySelectorAll('[data-dip-conflict]')) {
-      btn.onclick = () => {
-        this.warFocus = this.warFocus === btn.dataset.dipConflict ? null : btn.dataset.dipConflict;
-        this.refresh();
-        if (this.warFocus) this.el.body.querySelector('.dip-cpanel')?.scrollIntoView({ block: 'nearest' });
-      };
-    }
-    const closeConflict = this.el.body.querySelector('.dip-cpanel [data-cd-close]');
-    if (closeConflict) closeConflict.onclick = () => { this.warFocus = null; this.refresh(); };
-    for (const btn of this.el.body.querySelectorAll('.dip-cpanel [data-cd-nation]')) {
-      btn.onclick = () => this.openDossier(Number(btn.dataset.cdNation));
-    }
-    const look = this.el.body.querySelector('.dip-cpanel [data-cd-look]');
-    if (look) {
-      look.onclick = () => {
-        const c = worldConflicts(game.world, game.turns.playerNation).find((x) => x.key === look.dataset.cdLook);
-        const tile = conflictFocusTile(game.world, c);
-        this.close();
-        if (tile) game.focusTile(tile);
-      };
+      btn.onclick = () => document.dispatchEvent(new CustomEvent('war-room', { detail: btn.dataset.dipConflict }));
     }
     // Diplomasi tablosunun süzgeci (Hepsi · Komşular · Savaşlar · Müttefikler).
     for (const btn of this.el.body.querySelectorAll('[data-dip-filter]')) {
@@ -2150,7 +1952,7 @@ export class Screens {
     }
     for (const btn of this.el.body.querySelectorAll('[data-accept-offer]')) {
       btn.onclick = () => {
-        game.resolvePeaceOffer(Number(btn.dataset.acceptOffer), true);
+        game.resolvePeaceOffer(Number(btn.dataset.acceptOffer), true, { byPlayer: true });
         this.refresh();
       };
     }

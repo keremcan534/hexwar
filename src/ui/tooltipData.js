@@ -141,12 +141,9 @@ export function registerTooltips(game) {
     const n = (v) => (v ?? 0).toFixed(1);
     const crisis = inSupplyCrisis(nation);
     const efficiency = economy.investEfficiency ?? 1;
-    const summary = alloc
-      ? `${n(alloc.output)} IC: ${n(alloc.bills)} bills · ${n(alloc.army)} army · ${n(alloc.people)} people · ${n(alloc.invest)} development. `
-      : 'The first week has not closed yet. ';
+    // Eski özet cümlesi ("12 IC: 3 bills · 4 army …") aşağıdaki satırların tekrarıydı.
     const crisisLine = crisis && bills
-      ? `<b>Supply crisis:</b> the bills (${money(bills.owed, 1)}) are above the ceiling of ${money(bills.room, 1)}; `
-        + `only ${pct(bills.s)} is paid, so reinforcement, training and order suffer. `
+      ? `Supply crisis: the bills (${money(bills.owed, 1)}) pass their ceiling of ${money(bills.room, 1)}; only ${pct(bills.s)} is paid.`
       : '';
     const rows = [
       { label: `Handwork (${HAND_OUTPUT} per 100k workers)`, value: `+${n(ic.hand)}` },
@@ -168,14 +165,16 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: 'Output',
+      icon: 'output',
       value: `${n(ic.output)} IC / week`,
-      text: `${summary}${crisisLine}Everything the nation makes in a week. ${term('bills', 'Bills')} come off the top, the army's `
-        + `production lines draw from ${term('industry')}, the people are fed as the ${term('feeding', 'feeding handle')} says, `
-        + `and the rest goes to the ${term('fund', 'development fund')}. Stability, labour and conscription laws and advisors `
-        + `multiply it (${times(ic.factors?.common)} now).`,
+      note: crisisLine || null,
+      text: alloc
+        ? `Everything the nation makes in a week: ${term('bills')} first, then the army, the people and the ${term('fund', 'development fund')}. `
+          + `${term('stability', 'Stability')}, labour and conscription laws and advisors multiply it (${times(ic.factors?.common)} now).`
+        : 'Everything the nation makes in a week. The first week has not closed yet.',
       rowsLabel: 'This week',
       rows,
-      footer: `${CURRENCY.label}: ${money(nation.fund ?? 0, 0)} (it may dip to ${money(fundFloor(nation), 0)})`
+      footer: `${CURRENCY.label}: ${money(nation.fund ?? 0, 0)} (floor ${money(fundFloor(nation), 0)})`
         + (target ? ` · saving for ${esc(target.name)}, level ${(target.econ.development ?? 1) + 1} at ${money(levelCost(target), 0)}.` : '.'),
     };
   };
@@ -202,10 +201,11 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: crisis ? 'Bills — supply crisis' : 'Bills',
+      icon: 'bills',
       value: `${bills.owed.toFixed(1)} IC/wk`,
-      text: `${term('upkeep', 'Army and navy supply')}, ${lawTerm('education', 'schools')}, martial law and treaty payments come off the top of output, `
-        + `before the army's lines, the people and development. They may take at most ${pct(cap)} of output. Above that the nation is `
-        + 'in a <b>supply crisis</b>: every bill is paid in part; reinforcement, training and organisation recovery slow '
+      text: `Fixed costs paid off the top of ${term('output')}, at most ${pct(cap)} of it. `
+        + `${term('upkeep', 'Army and navy supply')}, ${lawTerm('education', 'schools')}, martial law and treaty payments; past the ceiling the nation is in a supply crisis. `
+        + 'In a crisis every bill is paid in part: reinforcement, training and organisation slow '
         + `(down to ×${supplyFactor(unpaid).toFixed(2)} when nothing is paid) and ${term('stability')} falls (at most ${pts(worstStability)}).`,
       rows: [
         { label: `Army supply: ${bills.land} regiments × ${perRegiment.toFixed(2)}${bills.atWar ? ` (at war ×${SUPPLY.war})` : ''}`, value: bills.army.toFixed(1) },
@@ -248,13 +248,13 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: CURRENCY.label,
+      icon: 'fund',
       value: money(view.fund, 0),
-      text: `What the economy did not spend. Invested output flows in every week (×${view.investEfficiency.toFixed(2)} `
-        + 'investment efficiency: technology, advisors, the trade law, timber and iron) and buys '
-        + `${term('development')} levels state by state — the best gain for its cost first; states with the `
-        + `${term('develop', 'Develop focus')} come first and pay ${discount}% less. `
-        + 'Exports, tribute and windfalls add to it; imports, new officers, settlers and event choices are paid from it. '
-        + `It may sink to ${FUND_FLOOR_WEEKS} weeks of output below zero; at that floor imports and purchases stop.`,
+      text: `The output nobody spent; it buys ${term('development')} levels state by state, the best gain for its cost first. `
+        + `Inflow ×${view.investEfficiency.toFixed(2)} (technology, advisors, the trade law, timber and iron); `
+        + `${term('develop', 'Develop focus')} states come first and pay ${discount}% less. `
+        + 'Exports, tribute and windfalls add to it; imports, officers, settlers and event choices are paid from it. '
+        + `It may sink ${FUND_FLOOR_WEEKS} weeks of output below zero; at that floor imports and purchases stop.`,
       rows,
       rowsLabel: 'Last week',
       footer: target && province
@@ -295,11 +295,11 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: 'Feeding the people',
+      icon: 'feeding',
       value: `×${target.toFixed(2)}${auto ? ' · AUTO' : ''}`,
-      text: `The one handle of the economy: how well the people are fed. ${term('consumer', 'Consumer goods')} = feed × need, `
-        + 'and the need grows with the population and the era. Fed above their need the people are steadier, grow faster and '
-        + `stay calmer; below it ${term('stability')}, growth and calm fall. Everything not fed goes to the `
-        + `${term('fund', 'development fund')}. AUTO aims at ×${aim.toFixed(2)} now: ×${FEED.war} at war, more while stability is low.`,
+      text: `The one handle of the economy: above the need the people are steadier and calmer, below it ${term('stability')} and growth fall. `
+        + `${term('consumer', 'Consumer goods')} = feed × need; the need grows with the population and the era. `
+        + `Everything not fed goes to the ${term('fund', 'development fund')}. AUTO aims at ×${aim.toFixed(2)} now: ×${FEED.war} at war, more while stability is low.`,
       rows: [
         { label: 'Need (population × era)', value: consumer.need.toFixed(1) },
         { label: 'Fed this week', value: consumer.supply.toFixed(1) },
@@ -349,10 +349,11 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: 'Political power',
+      icon: 'power',
       value: `${Math.round(nation.power ?? 0)} / ${POWER_CAP}`,
-      text: `The currency of government: laws, advisors, the ${term('course', 'course of the state')}, culture policy, `
-        + `war justification, embargoes and decisions all cost political power. ${term('stability', 'Stability')} multiplies `
-        + `the income; it stops at ${POWER_CAP}.`,
+      text: `The currency of government: laws, advisors and decisions are paid in it. `
+        + `So are the ${term('course', 'course of the state')}, culture policy, war justification and embargoes. `
+        + `${term('stability', 'Stability')} multiplies the income; it stops at ${POWER_CAP}.`,
       rows: [
         { label: 'Base', value: signed(income.base, 2) },
         ...modifierBreakdown(nation, 'power').map((row) => ({ label: row.label, value: signed(row.value, 2), tone: row.value >= 0 ? 'good' : 'bad' })),
@@ -377,8 +378,8 @@ export function registerTooltips(game) {
       type: 'breakdown',
       title: `War with ${w.name}`,
       value: `score ${w.score > 0 ? '+' : ''}${w.score}`,
-      text: [started, goals, `War score runs from −${MAX_WAR_SCORE} to +${MAX_WAR_SCORE}: occupied land, the enemy capital, `
-        + `losses and remaining strength. Land taken at the peace table costs ${term('infamy')}; after the peace a ${term('truce')} holds.`].filter(Boolean).join(' '),
+      text: [started, goals,
+        `The [[warscore|war score]] runs from −${MAX_WAR_SCORE} to +${MAX_WAR_SCORE}. Land taken at the peace table costs ${term('infamy')}; after the peace a ${term('truce')} holds.`].filter(Boolean).join(' '),
       rows: [
         { label: 'Weeks at war', value: String(w.weeks) },
         { label: 'Our losses (≈ men)', value: formatPopulation(w.lossesOurs), tone: w.lossesOurs > w.lossesTheirs ? 'bad' : '' },
@@ -409,9 +410,11 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: 'War support',
+      icon: 'warsupport',
       value: pct(nation.warSupport),
-      text: `How willing the people are to fight. War laws need it: ${gates.join(', ')}. A war law passed is held until the peace. `
-        + `Call to Arms needs ${pct(LEVEE.WILL)}. Above ${pct(WILL.CRACK_FROM)} ${term('exhaustion', 'war exhaustion')} cracks it.`,
+      text: `How willing the people are to fight; war laws and Call to Arms (${pct(LEVEE.WILL)}) need it. `
+        + `War laws need: ${gates.join(', ')}. A war law passed is held until the peace. `
+        + `Above ${pct(WILL.CRACK_FROM)} ${term('exhaustion', 'war exhaustion')} cracks it.`,
       rows: parts.map((part) => partRow(part, pts(part.value), part.value >= 0 ? 'good' : 'bad')),
       footer: `Heading to ${pct(nation.politics?.warSupportTarget)}: ${ptsInt(WILL.STEP)} a week, `
         + `${ptsInt(WILL.STEP_UP_AT_WAR)} while rising at war.`,
@@ -427,9 +430,10 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: 'Industry',
+      icon: 'industry',
       value: `${ic.total.toFixed(1)} IC`,
-      text: `The part of ${term('output')} that ${term('development')} builds: every level above 1 adds ${INDUSTRY_PER_DEV} IC per 100,000 `
-        + 'workers. It burns coal, iron and timber (and oil once refineries come) and grows with technology. The '
+      text: `The part of ${term('output')} that ${term('development')} builds: ${INDUSTRY_PER_DEV} IC per 100,000 workers for every level above 1. `
+        + 'It burns coal, iron and timber (and oil once refineries come) and grows with technology. The '
         + `${lawTerm('economy', 'economy law')} lets the army's production lines draw up to ${law}% of it; what they leave goes to the people and development.`,
       rows: [
         { label: `Before factors: ${INDUSTRY_PER_DEV} × 100k workers × levels above 1`, value: ic.raw.toFixed(1) },
@@ -480,6 +484,7 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: info.name,
+      icon: id.toLowerCase(),
       value: record.need > 0.01 ? `${pct(record.ratio)} covered` : 'no need',
       text: uses ? uses() : '',
       rows: [
@@ -501,7 +506,7 @@ export function registerTooltips(game) {
   // zamanla ayrışırdı (eski kart "işgal edilen toprak ödemez" diyordu).
   provideTooltip('control', () => {
     const nation = me();
-    return nation ? glossary.compliance(nation) : null;
+    return nation ? { icon: 'compliance', ...glossary.compliance(nation) } : null;
   });
 
   /* ----------------------------------------------------------------------
@@ -529,9 +534,10 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: 'Stability',
+      icon: 'stability',
       value: pct(nation.stability, 1),
-      text: `How firmly the country holds together. It moves ${Math.round(STABILITY_STEP * 100)} point a week toward its target and `
-        + `multiplies ${term('power', 'political power')}, ${term('output')} and population growth. Below ${pct(FALTER_STABILITY)} `
+      text: `How firmly the country holds together; it multiplies ${term('power', 'political power')}, ${term('output')} and population growth. `
+        + `It moves ${Math.round(STABILITY_STEP * 100)} point a week toward its target. Below ${pct(FALTER_STABILITY)} `
         + `the state falters: national movements are no longer held at the brink (${MOVEMENT.BRINK} of 100) and can break away.`,
       effects: stabilityEffectRows(nation),
       effectsLabel: 'Multiplies (at 0% – 100%)',
@@ -547,11 +553,12 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: 'Infamy',
+      icon: 'infamy',
       value: `${infamy.toFixed(1)} / ${INFAMY_COALITION}`,
-      text: `How much the world resents your conquests. From ${INFAMY_COALITION} on, every week each nation in contact `
-        + `with you may join a coalition war against you: ${COALITION_TIERS.map((t) => `${pct(t.chance)} from ${INFAMY_COALITION + t.over}`).join(', ')}, up to `
+      text: `How much the world resents your conquests; from ${INFAMY_COALITION} on, neighbours may join a coalition war against you. `
+        + `Each nation in contact joins with ${COALITION_TIERS.map((t) => `${pct(t.chance)} a week from ${INFAMY_COALITION + t.over}`).join(', ')}, up to `
         + `${maxCoalitionAttackers()} fronts at once; the hopelessly weak stay out. Land taken at the peace table is the `
-        + `main source: ${INFAMY_ANNEX.PER_TILE} a hex, ${INFAMY_ANNEX.PER_CITY} a city and 1 per `
+        + `main source: the hex and city below, plus 1 per `
         + `${formatPopulation(INFAMY_ANNEX.POP_PER_POINT)} people, ×${INFAMY_ANNEX.FOREIGN} for a foreign people `
         + `(×${INFAMY_ANNEX.OWN_CULTURE} for your own), ×${INFAMY_ANNEX.HOMELAND} for a foreign people's homeland, and more `
         + 'for every earlier war on the same victim. It fades every week, faster the higher it is.',
@@ -559,19 +566,20 @@ export function registerTooltips(game) {
         // İşgal şöhreti yalnız İLAN ETTİĞİN savaşta kesilir (turn.js): savunma
         // savaşında düşman toprağını tutmak bedavadır. Kart bunu söylemiyordu;
         // savunma savaşında 0.0 kalan şöhret "bozuk" görünüyordu.
-        { label: 'Occupying a foreign-culture hex — wars you declared', value: `+${INFAMY.FOREIGN_CULTURE_TILE}`, tone: 'bad' },
-        { label: 'Occupying a hex of your own culture — wars you declared', value: `+${INFAMY.OWN_CULTURE_TILE}`, tone: 'bad' },
-        { label: 'Occupying a city — wars you declared', value: `+${INFAMY.CITY}`, tone: 'bad' },
+        { label: 'Occupied foreign hex *', value: `+${INFAMY.FOREIGN_CULTURE_TILE}`, tone: 'bad' },
+        { label: 'Occupied hex of your culture *', value: `+${INFAMY.OWN_CULTURE_TILE}`, tone: 'bad' },
+        { label: 'Occupied city *', value: `+${INFAMY.CITY}`, tone: 'bad' },
         { label: 'Occupying in a war declared on you', value: '+0', tone: 'good' },
-        { label: 'Annexing a hex at the peace table — any war', value: `+${INFAMY_ANNEX.PER_TILE}`, tone: 'bad' },
-        { label: 'Annexing a city at the peace table — any war', value: `+${INFAMY_ANNEX.PER_CITY}`, tone: 'bad' },
+        { label: 'Hex annexed at the peace table', value: `+${INFAMY_ANNEX.PER_TILE}`, tone: 'bad' },
+        { label: 'City annexed at the peace table', value: `+${INFAMY_ANNEX.PER_CITY}`, tone: 'bad' },
         { label: 'Forgotten every week', value: `−${decay.toFixed(2)}`, tone: 'good' },
       ],
+      rowsLabel: 'Sources',
       // Kalan pay söylenir; "tek sınır state'i güvenlidir" gibi bir hüküm
       // state'in boyuna ve halkına göre yanlış olabiliyordu.
-      footer: infamy >= INFAMY_COALITION
+      footer: `* when you occupy it, only in wars you declared. ${infamy >= INFAMY_COALITION
         ? 'Past the threshold: a coalition can form any week until it fades below.'
-        : `${(INFAMY_COALITION - infamy).toFixed(1)} more and coalitions can form against you.`,
+        : `${(INFAMY_COALITION - infamy).toFixed(1)} more and coalitions can form against you.`}`,
     };
   });
 
@@ -593,9 +601,9 @@ export function registerTooltips(game) {
       type: 'breakdown',
       title: 'Army',
       value: `${formatPopulation(men)} men`,
-      text: `Men under arms, raised from your states' ${term('manpower')} and serving in your divisions. A full regiment is `
-        + `${sizes}. Of the men a battle costs, ${pct(DEATH_SHARE)} die and the rest come home wounded; survivors of a `
-        + `disbanded unit walk home. Every regiment is a weekly ${term('upkeep', 'supply bill')}.`,
+      text: `Men under arms in your divisions, raised from ${term('manpower')}; every regiment is a weekly ${term('upkeep', 'supply bill')}. `
+        + `A full regiment is ${sizes}. Of the men a battle costs, ${pct(DEATH_SHARE)} die and the rest come home wounded; `
+        + 'survivors of a disbanded unit walk home.',
       rows: [
         { label: 'Divisions', value: String(units.length) },
         { label: 'Regiments', value: String(regiments) },
@@ -615,12 +623,13 @@ export function registerTooltips(game) {
     return {
       type: 'breakdown',
       title: 'Manpower',
+      icon: 'manpower',
       value: formatPopulation(nationManpower(game.world, nation.id)),
-      text: `Recruits available. The ${lawTerm('conscription', 'conscription law')} sets the share of the people that can be called `
+      text: `Recruits ready for new regiments and reinforcements; men under arms leave the pool. `
+        + `The ${lawTerm('conscription', 'conscription law')} sets the share of the people that can be called `
         + `up: ${rates}. Peoples that are not ${term('acceptance', 'accepted')} give ${pct(foreignManpowerShare(nation))} of theirs `
         + `under ${citizenship.name} (${lawTerm('citizenship', 'citizenship law')}); ${term('homerule', 'Home Rule')} peoples ${pct(HOME_RULE_LEVY)}. `
-        + `Restless states give less; states that are not cores give as far as their ${term('compliance')} goes. `
-        + 'Men under arms leave the pool; regiments and reinforcements draw from it.',
+        + `Restless states give less; states that are not ${term('core', 'cores')} give as far as their ${term('compliance')} goes.`,
       rows: [
         { label: `Law: ${law.name}`, value: pct(law.rate) },
         { label: 'Technology, advisors', value: times(Math.max(0.2, 1 + mod(nation, 'manpower'))) },
@@ -699,6 +708,7 @@ export function registerTooltips(game) {
     // İkinci alan HTML'dir: ekranın konusu olan kavramlar sözlük terimidir
     // (sekme kartından iç içe açılır); geri kalan cümle kaçırılır.
     const TAB = {
+      programme: ['Programme', `The governing party's programme: four parties, one tree. The government turns its support into mandate; each point adopts one rank of a reform that works while that party governs — except the enshrined ones, which stay.`, 'F1'],
       construction: ['Development', `The ${term('fund', 'development fund')}, the state it develops next and the level and ${term('development', 'cap')} of every state.`, 'F1'],
       industry: ['Factories', `${term('industry', 'Industry')}, ${term('consumer', 'consumer goods')} and the production lines.`, 'F2'],
       trade: ['Trade', 'Your resources, the world market and embargoes.', 'F3'],
@@ -724,15 +734,18 @@ export function registerTooltips(game) {
     const mode = !states.length ? ''
       : states.every((a) => a.on) ? 'AUTO' : states.some((a) => a.on) ? 'partly AUTO' : 'manual';
     const title = `${row[0]}${key}${mode ? ` · ${mode}` : ''}`;
-    const where = (a) => (a.area.inPanel ? 'its switch is in its panel' : 'the AUTO card at the end of the screen’s top row (Shift+A)');
-    const text = !states.length ? row[1] : `${row[1]} ${esc(states.map((a) => (a.on
-      ? `${a.area.name} is run by the government: ${a.area.desc} Turn it off with ${where(a)}.`
-      : `You run ${a.area.name} yourself; ${where(a)} hands it to the government.`)).join(' '))}`;
+    const where = (a) => (a.area.inPanel ? 'its switch in its panel' : 'the AUTO card (Shift+A)');
+    // Sekme kartı ekranın NE olduğunu söyler; devrin uzun tarifi AUTO kartının kendi
+    // bilgi kartında (kit.autoPill). Burada yalnız kimin yönettiği, sönük ek bilgi olarak.
+    const text = row[1];
+    const footer = states.length ? esc(states.map((a) => (a.on
+      ? `AUTO: the government runs ${a.area.name}; ${where(a)} takes it back.`
+      : `You run ${a.area.name}; ${where(a)} hands it to the government.`)).join(' ')) : null;
     // Sekmenin canlı satırı (Vic2 üst menüsü): yuvaya sığmayan ad, ölçü ve
     // eşikler burada. Kart açıkken haftalık tazelenir (tabLedger.sync).
     const live = nation ? tabLedgerTip(screen) : null;
-    if (!live) return { type: 'simple', title, text };
-    return { type: 'breakdown', title, value: live.value, text, rows: live.rows, rowsLabel: 'This week' };
+    if (!live) return { type: 'simple', title, text, footer };
+    return { type: 'breakdown', title, value: live.value, text, rows: live.rows, rowsLabel: 'This week', footer };
   });
 
   provideTooltip('setup', (field) => {

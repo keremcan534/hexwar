@@ -51,6 +51,7 @@ function occupiedWar(seed, held = 5) {
   if (!pair) throw new Error('Sinir komsusu bulunamadi.');
   declareWarNow(game, pair.a, pair.b);
   game.turns.turn += 20;   // MIN_WAR_TURNS gecsin
+  world.turn = game.turns.turn; // masa kapısı dünyanın saatini okur (peace.talksLockedFor)
 
   const theirs = world.tiles.filter((t) => t.owner === pair.b && t.terrain.passable);
   const want = held <= 1 ? Math.floor(theirs.length * held) : held;

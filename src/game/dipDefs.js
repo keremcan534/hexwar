@@ -112,6 +112,12 @@ export const DEEDS = {
   aided_us: { d: 1, label: 'Treats us well as their vassal' },
   plundered_us: { d: -1, label: 'Plunders our occupied land' },
   interned_kin: { d: -1, label: 'Holds our people in penal states' },
+  // Dünya krizleri (crises.js, TASARIM §19): taraf tutmak karşı liderin defterine,
+  // arabuluculuk iki liderin defterine, tek taraflı vahşet davacı tarafının her üyesine.
+  crisis_against: { d: -15, label: 'Sided against us in a crisis' },
+  crisis_for: { d: 10, label: 'Stood with us in a crisis' },
+  mediated: { d: 15, label: 'Mediated our crisis' },
+  persecuted_kin: { d: -40, label: 'Expelled or suppressed a people we stood for' },
 };
 
 /** Toprak kaybı kaydı province başına −10, tek barışta en çok 4 province (−40). */

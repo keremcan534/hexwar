@@ -114,6 +114,16 @@ export const SOUNDS = {
     burst(ctx, out, t + 0.01, { dur: 0.02, freq: 3000, q: 1, gain: 0.12, offset: 0.3 });
     return 0.3;
   },
+  // Mühür (ui/signature.js): ÇAT. Tok ve kısa: masanın ahşabında alçak gümbürtü, tokmağın
+  // kuru vuruşu, altında kâğıdın şaplaması. Tiz bileşen kısık: kulak tırmalamasın.
+  stamp(ctx, out, t) {
+    tone(ctx, out, t, { freq: 92, endFreq: 44, dur: 0.28, gain: 0.55 });
+    tone(ctx, out, t, { freq: 176, endFreq: 118, dur: 0.07, gain: 0.18, type: 'triangle' });
+    burst(ctx, out, t, { dur: 0.09, freq: 720, q: 0.7, type: 'lowpass', gain: 0.48, offset: 0.1 });
+    burst(ctx, out, t, { dur: 0.035, freq: 2300, q: 1.1, gain: 0.14, offset: 0.25 });
+    burst(ctx, out, t + 0.012, { dur: 0.17, freq: 240, q: 0.5, type: 'lowpass', gain: 0.2, attack: 0.004, offset: 0.33 });
+    return 0.42;
+  },
   // Kapalı düğme: boğuk, alçak bir "tonk" — olmuyor, ama kızmadan.
   deny(ctx, out, t) {
     tone(ctx, out, t, { freq: 150, endFreq: 110, dur: 0.09, gain: 0.2, type: 'triangle' });
@@ -228,6 +238,40 @@ export class UiSound {
     if (now - (this.last[name] ?? -1) < MIN_GAP_S) return;
     this.last[name] = now;
     if (!this.playSample(name, now + 0.002)) recipe(ctx, this.master, now + 0.005);
+  }
+
+  /**
+   * Kâğıtta kalem hışırtısı (ui/signature.js imzayı yazarken). `segments`: [{ at, dur, level }]
+   * saniye; her vuruş kendi süresince süzülmüş gürültüyle duyulur, kalem kalkınca susar.
+   */
+  playPen(segments) {
+    if (this.muted || this.volume <= 0 || document.hidden || !segments?.length) return;
+    const ctx = this.boot();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const t0 = ctx.currentTime + 0.01;
+    const end = Math.max(...segments.map((s) => s.at + s.dur)) + 0.1;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer(ctx);
+    src.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 3100;
+    band.Q.value = 0.8;
+    const low = ctx.createBiquadFilter();
+    low.type = 'highpass';
+    low.frequency.value = 1300;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    for (const seg of segments) {
+      const a = t0 + seg.at;
+      const peak = 0.05 + 0.09 * Math.max(0, Math.min(1, seg.level ?? 0.6));
+      gain.gain.setTargetAtTime(peak, a, 0.015);
+      gain.gain.setTargetAtTime(0.0001, a + seg.dur, 0.02);
+    }
+    src.connect(band).connect(low).connect(gain).connect(this.master);
+    src.start(t0);
+    src.stop(t0 + end);
   }
 
   /** Sesi düğmenin rolü seçer; yakalama evresinde, düğmenin kendi işinden önce. */

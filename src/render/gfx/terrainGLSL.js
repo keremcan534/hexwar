@@ -47,6 +47,14 @@ uniform vec2 uTerrTexel;               // yükseklik tekselinin dünya en/boyu
 uniform vec2 uBiomeTexel;              // biyom tekselinin dünya en/boyu
 uniform float uHeightScale;            // 1 yükseklik birimi kaç dünya birimi (ışık eğimi)
 
+/**
+ * Stilin piksel başına IŞIK AYRINTISI eğimi (yükseklik birimi / dünya birimi).
+ * gfxLand yazar, aynı pikselde hemen ardından çalışan mevsim karı okur: kar
+ * kendi ışığını taban eğiminden kuruyordu ve dağın sırt ayrıntısını kışın
+ * siliyordu. Yazmayan stilde 0 kalır (kar bugünkü gibi).
+ */
+vec2 gfxReliefDetail = vec2(0.0);
+
 /** Stilin landColor girdisi. */
 struct GfxLand {
   vec2 world;   // açılmış dünya koordinatı (ekranda sürekli; gürültüye DOĞRUDAN verme, gfxWrap)

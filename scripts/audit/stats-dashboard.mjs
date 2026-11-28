@@ -33,7 +33,7 @@ import {
 import { developmentCap, fundFloor } from '../../src/game/econ/investment.js';
 import { inSupplyCrisis } from '../../src/game/econ/bills.js';
 import { addIdea, refreshModifiers } from '../../src/game/modifiers.js';
-import { applyDefaultDelegation, setDelegation } from '../../src/game/delegation.js';
+import { ALL_TAB_AREAS, applyDefaultDelegation, setDelegation } from '../../src/game/delegation.js';
 import { EVENT_CARDS, resolveCard } from '../../src/game/eventCards.js';
 import { activeAlerts } from '../../src/game/alerts.js';
 import { nationManpower } from '../../src/game/recruitment.js';
@@ -56,7 +56,7 @@ const game = headless(SEED, { cols: 160, rows: 96 });
 const world = game.world;
 const player = world.nations[world.playerNation];
 game.turns.playerNation = player.id;
-applyDefaultDelegation(player, world.turn ?? 1);
+applyDefaultDelegation(player, world.turn ?? 1, ALL_TAB_AREAS);
 if (VARIANT === 'diplo') setDelegation(game, player, 'diplomacy', true);
 if (VARIANT === 'noinvest') {
   // scenario-runner.freezeDevelopment ile aynı fikir: tavan her zaman 1'e
