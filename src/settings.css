@@ -238,3 +238,132 @@
 /* Ana menüden açılınca pencere ve perdesi menünün (z 20) üstüne çıkar. */
 body.settings-over-menu #settings,
 body.settings-over-menu .opt-scrim { z-index: calc(var(--z-menu) + 2); }
+
+/* ==========================================================================
+   ANA MENÜNÜN ÜSTÜNDE (body.settings-over-menu: menünün Settings satırı).
+   Menü kod efekti taşımaz (menu.css başı; Kerem 2026-11-29: "menüde hala kodla
+   yapılmış menü efektleri ve arka planlar var istemiyorum"), menüden tek tıkla
+   açılan bu pencere de orada aynı dildedir: sahneyi karartan perde, gölge, cam
+   bulanıklığı, ışıma, yazı gölgesi, gradyan ve düz renk çizgi yok. Malzeme
+   resimdir (çerçeve, doku, düğme levhaları, kaydırıcı rayı ve topuzu); seçili,
+   üstünde ve odak hâlleri levhanın dokusuyla ayrılır. Menünün sütunu bu sırada
+   çekilir (menu.css). Oyunun içinde pencere haritanın üstündedir ve öteki
+   pencerelerle (skin.css §5) aynı kalır.
+   Ölçü: scripts/ui/menu-fx.plan.mjs MENU_SETTINGS=1.
+   ========================================================================== */
+
+/* Perde tıkı yine yakalar (dışarı tık pencereyi kapatır), sahneyi karartmaz.
+   Rengi satır içinde durduğu için ancak !important ezer. */
+body.settings-over-menu .opt-scrim { background: none !important; }
+
+/* Gölge, yazı gölgesi ve süzgeç her öğede sıfır. !important: açık temanın elle
+   yazılmış düzeltmeleri (light.css, daha üst katman) seçili düğmeye yazı gölgesi,
+   onay hâline hale yazıyor. */
+body.settings-over-menu :is(#settings, #settings *) {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Bölümler çizgiyle değil boşlukla ayrılır (menünün kendi levhaları gibi). Kenarlık
+   saydamlaşır, kalınlığı yerinde kalır: yerleşim kıpırdamaz. */
+body.settings-over-menu #settings :is(.panel-head, .opt-tabs, .opt-body, .opt-row, .opt-gfx .field, .opt-keys > div) {
+  border-color: transparent;
+}
+body.settings-over-menu .opt-row:hover { background: none; }
+/* Sekme sütunu düz bir koyu boya değil, panele oyulmuş yuva (oyunun yuva dokusu). Alt
+   dilim kalın (22): resmin alt kenarındaki gölge şeridi ortaya düşünce yuvanın boyunca
+   uzayıp dikey çizgilere dönüyordu. */
+body.settings-over-menu .opt-tabs {
+  border: 0;
+  border-image: var(--sk-img-yuva) 16 16 22 16 fill / 7px 7px 9px 7px / 0 stretch;
+  background: none;
+  margin: 2px 0 10px 12px;
+}
+/* Tuş adı çizgili tabloda değil, yuvaya basılmış bir tuş levhasında: satır çizgisi
+   olmadan da hangi tuşun hangi işe gittiği okunur. */
+body.settings-over-menu .opt-keys kbd {
+  padding: 2px 7px;
+  border-image: var(--sk-img-yuva) 16 fill / 4px / 0 stretch;
+}
+
+/* Kapat düğmesi: gradyan disk ve halka gölgesi yerine oyunun düğme levhası. */
+body.settings-over-menu #btn-close-settings {
+  width: 36px;
+  height: 32px;
+  border: 0;
+  border-radius: 0;
+  border-image: var(--sk-dugme);
+  background: none;
+}
+body.settings-over-menu #btn-close-settings:is(:hover, :focus-visible) { border-image: var(--sk-dugme-ustunde); }
+
+/* Kaydırıcı: oyunun ray ve topuz resmi (parts/slider_*). Düzey topuzun yerinden ve
+   yanındaki sayıdan okunur; rayı dolduran gradyan menüde yok (menünün kendi
+   kaydırıcıları da böyle). Odakta topuz tırtıllı sikkeye döner.
+   !important: açık temanın çevirisi var() taşıyan kısaltmayı bütün, taşımayanı yalnız
+   renk ve resim olarak kopyalar. Taban kuralının (styles.css .field, var'lı) kopyası
+   resmin boyunu ve yerini sıfırlıyor, topuza 1 px halka çiziyordu: ray pirinç bir
+   çubuğa, topuz kesik bir resme dönüyordu. */
+body.settings-over-menu #settings input[type="range"]::-webkit-slider-runnable-track {
+  border: 0 !important;
+  background: url('../assets/ui/parts/slider_groove.webp') center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+}
+body.settings-over-menu #settings input[type="range"]::-webkit-slider-thumb {
+  border: 0 !important;
+  background: url('../assets/ui/parts/slider_knob.webp') center / contain no-repeat !important;
+  box-shadow: none !important;
+}
+body.settings-over-menu #settings input[type="range"]:focus-visible::-webkit-slider-thumb {
+  background-image: url('../assets/ui/parts/coin.webp') !important;
+}
+body.settings-over-menu #settings input[type="range"]::-moz-range-track {
+  border: 0 !important;
+  background: url('../assets/ui/parts/slider_groove.webp') center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+}
+body.settings-over-menu #settings input[type="range"]::-moz-range-progress { background: none !important; }
+body.settings-over-menu #settings input[type="range"]::-moz-range-thumb {
+  border: 0 !important;
+  background: url('../assets/ui/parts/slider_knob.webp') center / contain no-repeat !important;
+  box-shadow: none !important;
+}
+
+/* Tohum alanı panele oyulmuş yuva (menünün kurulumundaki tohum alanıyla aynı). */
+body.settings-over-menu #settings input[type="text"] {
+  border: 0;
+  border-image: var(--sk-yuva);
+  background: none;
+}
+
+/* Kurulu onay (ikinci tık bekleniyor): kehribar süzgeç ve hale yerine kırmızı vernik
+   levha (menünün kendi onayı da bu). Açık temada light.css'in onay levhası geçerlidir. */
+body.settings-over-menu #settings .action.confirming {
+  border-image: var(--sk-dugme-tehlike);
+  color: #ffe6dc;
+}
+
+/* Klavye odağı kodla çizilen çizgi değil: seçili olmayan düğmede "üstünde" dokusu,
+   her düğmenin iç sağ üst köşesinde menünün pirinç çivisi (assets/ui/menu/civi.webp).
+   Sekmelerde seçim ile odak birlikte yürür (tek sekme odak alır), çivi orada da durur.
+   Sıfırlama !important: açık temada taban odak çizgisinin kopyası (var() taşıdığı için
+   bütün kısaltmasıyla) bu kuralın kopyasından yalnız rengi alan sürümü geçiyordu. */
+body.settings-over-menu #settings :is(button, input, select, summary):focus-visible { outline: none !important; }
+body.settings-over-menu #settings .action:not(.on, .confirming):focus-visible {
+  border-image: var(--sk-dugme-ustunde);
+  color: #fff6e0;
+}
+body.settings-over-menu #settings :is(.action, .primary):focus-visible { position: relative; }
+body.settings-over-menu #settings :is(.action, .primary):focus-visible::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 10px;
+  height: 10px;
+  background: url('../assets/ui/menu/civi.webp') center / contain no-repeat;
+  pointer-events: none;
+}

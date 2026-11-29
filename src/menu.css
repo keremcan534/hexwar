@@ -80,8 +80,17 @@
   border-image: url('../assets/ui/menu/levha.webp') 120 fill / var(--mm-plate-edge) / 0 stretch;
   transition: opacity 0.3s ease;
 }
-/* Levha açıkken sütun tamamen çekilir: sönük bir hayalet levha da efekttir. */
-#menu.drawer-open .mm-column { opacity: 0; pointer-events: none; }
+/* Levha ya da oyunun ayar penceresi (settings.css "ANA MENÜNÜN ÜSTÜNDE") açıkken sütun ve
+   sahne seçici tamamen çekilir: sönük bir hayalet levha da efekttir. Görünmezlik
+   soluklaşma bitince gelir; çekilmiş satır odak almaz (ayar penceresinde ↑↓ menünün
+   satırına atlamasın). */
+#menu.drawer-open :is(.mm-column, .mm-caption),
+body.settings-over-menu #menu :is(.mm-column, .mm-caption) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+}
 
 /* Kimlik: arma + çağ + başlık. Başlık deri kapağa basılmış yaldız: tek renk. */
 #menu .mm-brand { display: flex; align-items: center; gap: clamp(14px, 1.4vw, 24px); width: max-content; max-width: 100%; }
@@ -280,7 +289,6 @@
   text-align: right;
   transition: opacity 0.3s ease;
 }
-#menu.drawer-open .mm-caption { opacity: 0; pointer-events: none; }
 #menu .mm-scene-nav { display: flex; flex: none; align-items: center; gap: 8px; }
 #menu .mm-scene-count { min-width: 46px; color: var(--mm-ink); font: 12px/1 var(--font-mono); text-align: center; }
 
@@ -353,13 +361,16 @@
 #menu .menu-field > span { color: var(--mm-ink); }
 #menu .menu-field > span b { color: #f3dfa6; }
 /* Kaydırıcı: oyunun ray ve düğme resmi (parts/slider_*); taban kuralının
-   gradyan rayı ve ışıyan düğmesi menüde kalkar. */
+   gradyan rayı, rayın iç çizgisi ve ışıyan düğmesi menüde kalkar. Topuzun gölge
+   sıfırlaması !important: açık temada oyunun topuz kuralının (hud.css) çevrilmiş
+   kopyası üst katmandadır, menünün kuralları ise çevrilmez (theme.js KEEP_SEL). */
 #menu .menu-field input[type="range"]::-webkit-slider-runnable-track {
   height: 8px;
   background: url('../assets/ui/parts/slider_groove.webp') center / 100% 100% no-repeat;
+  box-shadow: none;
 }
-#menu .menu-field input[type="range"]::-webkit-slider-thumb { box-shadow: none; }
-#menu .menu-field input[type="range"]::-moz-range-track { height: 8px; background: url('../assets/ui/parts/slider_groove.webp') center / 100% 100% no-repeat; }
+#menu .menu-field input[type="range"]::-webkit-slider-thumb { box-shadow: none !important; }
+#menu .menu-field input[type="range"]::-moz-range-track { height: 8px; background: url('../assets/ui/parts/slider_groove.webp') center / 100% 100% no-repeat; box-shadow: none; }
 #menu .menu-field input[type="range"]::-moz-range-thumb { border: 0; background: url('../assets/ui/parts/slider_knob.webp') center / contain no-repeat; box-shadow: none; }
 
 /* Sahne ve hareket seçenekleri (yedek ayar görünümü): oyunun düğme dokusu. */
