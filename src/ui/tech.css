@@ -31,10 +31,16 @@
    pirinç zeminin üstünde çarpma karışımı sikkeyi kirletiyordu). */
 .tq .tech-node.is-locked .tech-node-art:has(> .tech-art) { opacity: 0.45; filter: grayscale(0.85) brightness(0.8); }
 .tq .tech-node.is-done .tech-node-art:has(> .tech-art) { mix-blend-mode: normal; opacity: 1; }
-.tq .tech-node:not(.is-locked):hover .tech-node-art:has(> .tech-art),
 .tq .tech-node.is-inspected .tech-node-art:has(> .tech-art) {
   filter: drop-shadow(0 0 6px rgba(241, 217, 156, 0.55)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
 }
+/* Üstünden geçmek seçim değildir: fare yalnız dokuyu açar (skin.css dugme-ustunde); halka,
+   ışık ve kalkış seçili düğümündür. Aynı görünselerdi sağdaki düğmeye giden imlecin yolundaki
+   düğümler seçilmiş gibi yanardı. */
+.tq .tech-node:hover:not(.is-inspected, .is-active, .is-queued, .is-path) { box-shadow: var(--sk-drop); }
+/* Düğmeler plakanın altında durur (technologyScreen.techInspector): ortak kuralın auto
+   payı boş alanı üstlerine koyup onları ve altlarındaki her şeyi dibe itiyordu. */
+.tech-inspector .tq-actions { margin-top: 0; }
 
 /* Müze plakası: sikke ortada büyük, adı altında; zemin lacivert kadife. */
 .tq-hero.has-art { background: radial-gradient(70% 90% at 50% 38%, #14263a 0%, #0a1622 70%, #070f17 100%); }

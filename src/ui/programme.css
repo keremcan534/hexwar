@@ -172,10 +172,10 @@
   border: 0;
   background: none;
   color: var(--text);
-  cursor: default;
+  /* Her düğüm tıkla seçilir (alınabilir olan da yalnız seçilir). */
+  cursor: var(--cur-pointer);
   font: inherit;
 }
-.prg-node.is-open { cursor: pointer; }
 .prg-ico {
   position: relative;
   display: block;
@@ -248,10 +248,13 @@
 .prg-sec:not(.is-governing) .prg-node.is-locked .prg-ico img,
 .prg-sec:not(.is-governing) .prg-node.is-ready .prg-ico img { filter: grayscale(0.85) brightness(0.55) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85)); }
 
-.prg-node:hover .prg-ico, .prg-node.is-inspected .prg-ico, .prg-node:focus-visible .prg-ico { transform: scale(1.07); }
+/* Üstünden geçen fare yalnız büyütür; halka seçili düğümündür (tık ya da klavye). İkisi aynı
+   görünseydi incelemenin hangi düğümde durduğu okunmazdı. Bilgi kartının kaynak kutusu
+   (styles.css [data-tip]:hover) yuvarlak madalyonun çevresine dikdörtgen çiziyordu. */
+.prg-node:hover .prg-ico { transform: scale(1.07); }
 .prg-node.is-inspected b, .prg-node:hover b { color: #fff3d6; }
-.prg-node:focus-visible { outline: none; }
-.prg-node:focus-visible .prg-ico { outline: 2px solid #f6e2a8; outline-offset: 5px; }
+.prg-node:hover, .prg-node:focus-visible { outline: none; }
+.prg-node.is-inspected .prg-ico, .prg-node:focus-visible .prg-ico { outline: 2px solid #f6e2a8; outline-offset: 2px; }
 
 /* Önkoşul: bir üst satırdan inen boru; önkoşul tamsa yanar. */
 .prg-node.has-req::before {
@@ -320,6 +323,8 @@
   .prg-grid { padding-top: 5px; }
   .prg-node { gap: 2px; }
   .prg-node b { min-height: 2.2em; font-size: 10.5px; line-height: 1.1; }
+  /* Ad ikona 2 px'te başlar: halka içeri yaklaşmazsa adın üstünden geçiyordu. */
+  .prg-node.is-inspected .prg-ico, .prg-node:focus-visible .prg-ico { outline-offset: 1px; }
   .prg-legend { display: none; }
   .prg-hero { height: 128px; }
   .prg-hero .tq-hero-art > img { width: 84px; height: 84px; margin-bottom: 30px; }
