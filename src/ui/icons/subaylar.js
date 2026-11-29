@@ -11,7 +11,9 @@
 // havuza geri eklenmez.
 
 // Kerem 2026-11-29: dönem havası için portre havuzunda siyah tenli yüz yok. Dosyalar
-// diskte kalır; lider yedeği de KARA'dan seçtiği için süzgeç tek yerde durur.
+// diskte kalır. Lider yedeği KARA'dan seçtiği için bu süzgeçten geçer; liderlerin kendi
+// sayfaları aynı kuralı leaderPortrait.js READY_SHEETS'te taşır. Yeni subay sayfası
+// dilimlenirse yüzlere bakılır, kaçan numara buraya yazılır.
 const DISLANAN = new Set([
   63, 80, 93, 121, 122, 123, 124, 150, 186, 187, 188, 189, 190,
   206, 212, 225, 233, 247,

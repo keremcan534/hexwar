@@ -32,6 +32,10 @@ Oyunda 50 yüz var (32 kara, 18 deniz), kalabalık dünyada tekrar ediyorlar. He
 sayfa 50 yüz getirir. Aynı istemi yalnız kıyafet satırını değiştirerek dört kez
 kullan.
 
+Kerem 2026-11-29: dönem havası için portre havuzunda siyah tenli yüz yok, istemde
+Afrika geçmez. Üretici yine de kaçırabilir: dilimledikten sonra yüzlere bakılır,
+kaçan numara `src/ui/icons/subaylar.js` DISLANAN'a yazılır.
+
 Dosya adları: `subay-kara-1.webp`, `subay-kara-2.webp`, `subay-kara-3.webp`,
 `subay-deniz-1.webp`
 
@@ -40,7 +44,7 @@ Dosya adları: `subay-kara-1.webp`, `subay-kara-2.webp`, `subay-kara-3.webp`,
 > and no captions. Every man is a clearly different individual: vary age from 35
 > to 70, face shape, nose, ears, skin tone, hair, baldness, moustache, beard and
 > scars, and include faces from Europe, the Middle East, Central Asia, East Asia,
-> South Asia, Africa and Latin America. Same neutral grey studio backdrop, same
+> South Asia and Latin America. Same neutral grey studio backdrop, same
 > soft window light from the left, looking at the camera, serious expression.
 >
 > Sayfa 1-3 kıyafet: army officers in varied 1900-1945 field uniforms, high
@@ -154,6 +158,10 @@ sen renkli ya da gri üretebilirsin.
 Dosya adları: `lider-hukumdar.webp`, `lider-devlet-1.webp`, `lider-devlet-2.webp`,
 `lider-asker.webp`, `lider-devrimci.webp`
 
+Portre kuralı general sayfalarıyla aynı (§2): siyah tenli yüz yok, istemde Afrika
+geçmez. Sayfa dilimlenince yüzlere bakılır; kaçan kareler `src/ui/leaderPortrait.js`
+READY_SHEETS'te sayfanın satırına yazılır (çıkacak yüz yoksa boş liste).
+
 Aynı istemi yalnız kıyafet satırını değiştirerek beş kez kullan:
 
 > One image, 2000×1000, a strict grid of 10 columns × 5 rows of 50 different
@@ -161,8 +169,8 @@ Aynı istemi yalnız kıyafet satırını değiştirerek beş kez kullan:
 > and no captions. Every person is an invented individual who does not resemble any
 > real historical figure, and each is clearly different from the others: vary face
 > shape, nose, ears, skin tone, hair, baldness, moustache, beard and spectacles, and
-> include faces from Europe, the Middle East, Central Asia, East Asia, South Asia,
-> Africa and Latin America. Same neutral grey studio backdrop, same soft window
+> include faces from Europe, the Middle East, Central Asia, East Asia, South Asia
+> and Latin America. Same neutral grey studio backdrop, same soft window
 > light from the left, head centred in the upper half of the cell, shoulders square
 > to the camera, composed and dignified expression.
 >
