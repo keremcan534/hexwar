@@ -10,7 +10,15 @@
 // kara, p201-p250 ve p263-p268 deniz. p01-p50 ilk denemenin yüzleridir, Kerem istemedi:
 // havuza geri eklenmez.
 
+// Kerem 2026-11-29: dönem havası için portre havuzunda siyah tenli yüz yok. Dosyalar
+// diskte kalır; lider yedeği de KARA'dan seçtiği için süzgeç tek yerde durur.
+const DISLANAN = new Set([
+  63, 80, 93, 121, 122, 123, 124, 150, 186, 187, 188, 189, 190,
+  206, 212, 225, 233, 247,
+]);
+
 const aralik = (ilk, son) => Array.from({ length: son - ilk + 1 }, (_, i) => ilk + i);
+const havuz = (...araliklar) => araliklar.flat().filter((no) => !DISLANAN.has(no));
 /** Sabit tohumlu karıştırma: aynı general her oturumda aynı yüzü taşır, oyunun zarı çekilmez. */
 function karistir(liste, tohum) {
   const sonuc = [...liste];
@@ -22,8 +30,8 @@ function karistir(liste, tohum) {
   }
   return sonuc;
 }
-const KARA = karistir([...aralik(51, 200), ...aralik(251, 262)], 0x51ed27);
-const DENIZ = karistir([...aralik(201, 250), ...aralik(263, 268)], 0x7a31c5);
+const KARA = karistir(havuz(aralik(51, 200), aralik(251, 262)), 0x51ed27);
+const DENIZ = karistir(havuz(aralik(201, 250), aralik(263, 268)), 0x7a31c5);
 
 const fotoYolu = (no) => `assets/icons/officers/photo/p${no}.webp`;
 
