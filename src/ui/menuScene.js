@@ -27,7 +27,7 @@ function ensureVideo(art) {
   video.preload = 'auto';
   video.setAttribute('aria-hidden', 'true');
   video.disablePictureInPicture = true;
-  // Resmin hemen üstünde: perde (.menu-scrim) ve sütun yine üstte kalır.
+  // Resmin hemen üstünde: sütunun levhası ve sahne seçici yine üstte kalır.
   art.after(video);
   // 'playing' bazen kaynak ön bellekten gelince kaçıyor: kare ilerlediğinde de erit.
   const ready = () => { if (video.currentTime > 0.02) video.classList.add('is-ready'); };
@@ -63,8 +63,9 @@ function watch(art) {
 /**
  * Sahne değişince çağrılır (mainMenu.setScene). Videolu sahnede videoyu kurar ya da
  * sürdürür; videosuz sahnede videoyu durdurup gizler (kaynağı bırakılır, bellek dolmasın).
+ * Ton süzgeci uygulanmaz (Kerem 2026-11-29, kod efekti yok): video tonunu render'dan alır.
  * @param {HTMLImageElement} art #menu-art
- * @param {{video?: string, position?: string, filter?: string}} scene
+ * @param {{video?: string, position?: string}} scene
  */
 export function syncSceneVideo(art, scene) {
   if (!art) return;
@@ -82,7 +83,6 @@ export function syncSceneVideo(art, scene) {
   watch(art);
   current = scene;
   v.style.objectPosition = scene.position ?? '';
-  v.style.filter = scene.filter ?? '';
   if (!v.getAttribute('src')?.endsWith(scene.video)) {
     v.classList.remove('is-ready');
     v.src = scene.video;

@@ -1,19 +1,17 @@
 // Ana menü: oyunun açılış perdesi.
 //
-// Kurgu (bkz. styles.css "18. ANA MENU"): kimlik ÜSTTE ortada, amblem
-// MERKEZDE, tek birincil eylem ALTTA, seçenekler SOLDA dar bir ikon şeridinde.
-// Şerit fareyle üzerine gelince sağa açılıp adları gösterir; alt görünümler
-// (kurulum, ayarlar, künye) şeridin yanından açılan çekmeceye düşer.
-// Grand strategy açılışları gibi sahneli ve ağır, ama oyunun kendi dilinde:
-// koyu cam, pirinç saç teli çizgi, keskin köşe.
+// Kurgu (bkz. src/menu.css): sahne tam ekran, kimlik ve bütün seçenekler SOLDA
+// tek sütunda, Blender'da pişmiş deri levhanın üstünde; alt görünümler (kurulum,
+// künye) ortada büyük bir levhada açılır, ayarlar oyunun kendi ayar penceresidir.
 //
 // Fon resimleri ve müzik depoya konmuş varlıklardır (assets/menu, assets/music).
 // Projenin geri kalanı dokularını çalışma anında üretir (bkz. render/textures.js);
 // bu dosya o kuralın bilinçli istisnasıdır — mat resim oyuncunun gördüğü ilk şey
 // ve elle yapılmış bir kompozisyon.
 //
-// Perde durgun bir fotoğraftır (canlı katman ve sis 2026-11-15'te kalktı);
-// üstünde yalnız müzik çalar (bkz. menuMusic.js).
+// Perde durgun bir fotoğraf ya da Blender videosudur (ui/menuScene.js); kodla
+// çizilen hiçbir katman yok (canlı tuval ve sis 2026-11-15'te, karartma perdesi
+// ve ton süzgeçleri 2026-11-29'da kalktı). Üstünde yalnız müzik çalar (menuMusic.js).
 //
 // Menüde olmayan özelliğin düğmesi yoktur: "Continue" ancak oturumda yüklü
 // oyun varsa, "Load Game" ancak diskte kayıt varsa çıkar.
@@ -54,19 +52,25 @@ export const BUILD_LABEL = `v0.1.0 · save ${SAVE_VERSION}`;
  * Açılış sahneleri. Her uygulama açılışında sıradaki gelir; ayarlardan elle
  * de seçilebilir.
  *
- * Her sahnenin dört alanı var:
- *   src      — resim
+ * Her sahnenin alanları:
+ *   src      — resim (videolu sahnede videonun ilk karesi)
+ *   video    — isteğe bağlı Blender döngüsü (ui/menuScene.js)
  *   position — `object-position`: sahnenin odağı kadrajda nereye düşecek
- *   filter   — ton düzeltmesi; resimlerin ışığı birbirini tutmuyor
  *   theme    — CSS'teki vurgu paleti (bkz. .menu[data-theme])
  *   label    — ayarlardaki sahne etiketi
  *   tagline  — panelin motto satırı
  *
- * Ortak kural: kimlik ve amblem sahnenin ORTASINDA durur, o yüzden her sahnenin
- * merkezi sakin kalmalı; kalabalık ve parlak odak kenarlara düşmeli.
+ * Ton süzgeci alanı YOK: resimlerin ışığı birbirini tutmuyordu ve menü onları CSS
+ * `filter` ile düzeltiyordu; düzeltme artık dosyadadır (assets/menu/scene/<tema>.jpg,
+ * scripts/art/menu-scene-tones.py, eski değerler orada). Kaynak fotoğraflar
+ * assets/menu/ altında kendi tonlarıyla kalır: ekran fonları ve açılış perdesi onları
+ * kullanır. Yeni sahne gerekiyorsa tonu resmin kendisine verilir.
+ *
+ * Ortak kural: kimlik ve seçenekler solda deri levhadadır, o yüzden sahnenin
+ * odağı sağ yarıya ya da ortaya düşmeli.
  *
  * Resimler JPEG: fon fotoğrafı PNG olarak 2,4 MB tutuyordu ve menü on sahne
- * arasında dönüyor. Kalite 92'de fark görünmüyor, boyut yedide bire iniyor.
+ * arasında dönüyor. Kalite 91'de fark görünmüyor, boyut yedide bire iniyor.
  */
 const SCENES = [
   {
@@ -75,101 +79,86 @@ const SCENES = [
     src: 'assets/menu/scene/war-table.webp',
     video: 'assets/menu/scene/war-table.webm',
     position: '50% 50%',
-    filter: 'none',
     theme: 'war-table',
     label: 'War Table',
     tagline: 'Every border on this table was drawn by someone who never saw it.',
   },
   {
-    src: 'assets/menu/main-menu.jpg',
+    src: 'assets/menu/scene/bombardment.jpg',
     // Yanan kıyı şeridi resmin üst üçte birinde; merkezden kırpınca kesiliyor.
     position: '50% 42%',
-    filter: 'saturate(0.88) contrast(1.04) brightness(0.94)',
     theme: 'bombardment',
     label: 'Bombardment',
     tagline: 'A coastline under the guns, an empire behind them.',
   },
   {
-    src: 'assets/menu/palace-hall.jpg',
+    src: 'assets/menu/scene/imperial-hall.jpg',
     // Işık huzmeleri ve zemin yansıması alt yarıda; biraz aşağı bakılır.
     position: '50% 54%',
-    // Zaten koyu ve çok mavi: kısmak yerine hafif ısıtılır.
-    filter: 'saturate(0.78) contrast(1.06) brightness(1.02)',
     theme: 'imperial-hall',
     label: 'Imperial Hall',
     tagline: 'Empires are lost in quiet halls long before they are lost at sea.',
   },
   {
-    src: 'assets/menu/harbour-dawn.jpg',
+    src: 'assets/menu/scene/harbour.jpg',
     // Ay ışığının suya düşen sütunu ortada; vinçler sağda. Merkez kırpma tutar.
     position: '50% 50%',
-    // Neredeyse tek renk: kontrastı açmazsak kurşuni bir levha gibi duruyor.
-    filter: 'saturate(0.72) contrast(1.14) brightness(0.98)',
     theme: 'harbour',
     label: 'Harbour',
     tagline: 'Every empire is a ledger of ships that came home.',
   },
   {
-    src: 'assets/menu/palace-square.jpg',
-    // Sütunlu cephe solda: raf tam onun üstüne oturur, koyu kalır.
+    src: 'assets/menu/scene/rainy-capital.jpg',
+    // Sütunlu cephe solda: levha tam onun üstüne oturur.
     position: '50% 52%',
-    filter: 'saturate(0.76) contrast(1.08) brightness(1.0)',
     theme: 'rainy-capital',
     label: 'Rainy Capital',
     tagline: 'The rain washes the square; it never washes the treaty.',
   },
   {
-    src: 'assets/menu/rail-yard.jpg',
+    src: 'assets/menu/scene/rail-yard.jpg',
     // Gökyüzü kadrajın üst yarısını yiyor; makaslar görünsün diye aşağı bakılır.
     position: '50% 62%',
-    filter: 'saturate(0.8) contrast(1.1) brightness(0.95)',
     theme: 'rail-yard',
     label: 'Marshalling Yard',
     tagline: 'Timetables move armies. Generals only sign for them.',
   },
   {
-    src: 'assets/menu/coast-fort.jpg',
-    // Toplar ve surlar sağ yarıda; sol yarı deniz, raf için ideal.
+    src: 'assets/menu/scene/coast-fort.jpg',
+    // Toplar ve surlar sağ yarıda; sol yarı deniz, levha için ideal.
     position: '50% 50%',
-    filter: 'saturate(0.74) contrast(1.1) brightness(0.97)',
     theme: 'coast-fort',
     label: 'Coastal Fort',
     tagline: 'A gun on a headland is an argument the sea must answer.',
   },
   {
-    src: 'assets/menu/tulip-night.jpg',
+    src: 'assets/menu/scene/crescent-night.jpg',
     // Hilal sağ üstte, tarlanın ufku ortada; yukarı kayarsa ay kesiliyor.
     position: '50% 46%',
-    // Gece sahnesi: zaten koyu, karartma yok — hafif açılır.
-    filter: 'saturate(0.9) contrast(1.05) brightness(1.06)',
     theme: 'crescent-night',
     label: 'Crescent Night',
     tagline: 'Fortunes were made and ruined here, over flowers.',
   },
   {
-    src: 'assets/menu/valley-town.jpg',
+    src: 'assets/menu/scene/valley.jpg',
     // Kasaba ve gölcükler ufkun hemen altında; güneş yarığı sol üstte.
     position: '50% 45%',
-    filter: 'saturate(0.85) contrast(1.08) brightness(0.96)',
     theme: 'valley',
     label: 'Valley Town',
     tagline: 'Every province on the map is somebody’s whole world.',
   },
   {
-    src: 'assets/menu/burning-street.jpg',
+    src: 'assets/menu/scene/burning-street.jpg',
     // Alevler sol üstte, sokak sağa kaçıyor; merkez dumanlı ve sakin.
     position: '50% 40%',
-    filter: 'saturate(0.86) contrast(1.06) brightness(0.92)',
     theme: 'burning-street',
     label: 'Burning Street',
     tagline: 'Wars are declared in palaces and paid for in streets like this.',
   },
   {
-    src: 'assets/menu/field-road.jpg',
+    src: 'assets/menu/scene/field-road.jpg',
     // Ufuk çizgisi ortada; gökyüzü ile çamurlu yol birlikte kalsın.
     position: '50% 48%',
-    // En soluk sahne; kontrast biraz açılır yoksa gri bir yüzey gibi duruyor.
-    filter: 'saturate(0.9) contrast(1.12) brightness(0.92)',
     theme: 'field-road',
     label: 'Field Road',
     tagline: 'Roads decide campaigns long before the armies meet.',
@@ -265,7 +254,6 @@ export class MainMenu {
     this.el = {
       root: $('menu'),
       art: $('menu-art'),
-      live: $('menu-live'),
       title: $('menu-title'),
       eyebrow: document.querySelector('.mm-eyebrow'),
       tagline: $('menu-tagline'),
@@ -329,9 +317,6 @@ export class MainMenu {
     };
 
     this.music = new MenuMusic();
-    // Arka plan yalnız fotoğraftır (Kerem 2026-11-15: "animasyonlu arka plan
-    // istemiyorum"): canlı katman (menuMotion.js) artık kurulmaz.
-    this.motion = null;
 
     // Kimlik ve künye markup'tan değil buradan gelir: ismi değiştirmek tek
     // sabiti değiştirmektir (bkz. GAME_TITLE).
@@ -372,11 +357,9 @@ export class MainMenu {
         art.style.animation = '';
       }
       art.style.objectPosition = scene.position;
-      art.style.filter = scene.filter;
     }
     syncSceneVideo(art, scene);
     // Metin sahneye bağlı: tek bir cümle sekiz resmin sekizinde birden durmuyor.
-    this.motion?.setScene(scene);
     if (tagline && scene.tagline) tagline.textContent = scene.tagline;
     // Müze künyesi: sahnenin adı ve sırası.
     if (this.el.sceneLabel) this.el.sceneLabel.textContent = scene.label;
@@ -459,7 +442,6 @@ export class MainMenu {
       chip.onclick = () => {
         setUiMotion(chip.dataset.motionChoice);
         this.syncMotionNote();
-        this.motion?.sync();
       };
     }
     if (el.exportSave) el.exportSave.onclick = () => this.exportSave();
@@ -695,12 +677,7 @@ export class MainMenu {
         ctx.fill();
       }
     }
-    // Atlas levhası: kenarlara doğru hafif karartma.
-    const vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.62);
-    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vignette.addColorStop(1, 'rgba(0, 0, 0, 0.38)');
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, W, H);
+    // Kenar karartması (vinyet) yok: önizleme haritanın kendisidir, çerçevesi yuvanın dokusu.
     el.previewStatus.textContent = '';
     el.previewStats.textContent = `${cols} × ${rows}${this.mapKind === 'earth' ? ' · Earth' : ''} · ${Math.round(data.land * 100)}% land`;
     canvas.classList.remove('is-fresh');
@@ -1026,7 +1003,6 @@ export class MainMenu {
     this.showView('actions');
     this.el.cta.focus();
     this.music.start();
-    this.motion?.start();
     this.syncMute();
     this.syncVolume();
   }
@@ -1054,7 +1030,6 @@ export class MainMenu {
     document.body.classList.remove('menu-open');
     // Kampanya başlıyor: menü müziği perdeyle birlikte söner.
     this.music.stop();
-    this.motion?.stop();
     // Perde kalkarken harita ölçüsü değişmiş olabilir: menü açıkken gelen
     // resize olayları haritaya ulaşmıyordu.
     this.game.renderer.resize();
