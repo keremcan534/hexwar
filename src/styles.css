@@ -2225,19 +2225,14 @@ body.screen-open .layer-menu { display: none; }
   z-index: var(--z-sheet);
   width: min(var(--sheet-width), calc(100vw / var(--ui) - var(--sp-4)));
   max-height: var(--sheet-max);
-  padding: var(--sp-1) var(--sp-4) var(--sp-3);
+  /* Üstteki tutamaç çizgisi kalktı (telefon alt sayfasının sürükleme kulpu; masaüstünde
+     hiçbir şey sürüklenmiyordu): üst boşluğu artık dolgu verir. */
+  padding: var(--sp-3) var(--sp-4);
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--ui-grain), var(--panel-tone), var(--surface-1);
   box-shadow: var(--shadow-panel);
-}
-
-.sheet-grip {
-  width: 54px;
-  height: 2px;
-  margin: var(--sp-2) auto var(--sp-3);
-  background: linear-gradient(90deg, transparent, var(--gold), transparent);
 }
 
 .placeholder { margin: var(--sp-1) 0 var(--sp-2); color: var(--text-mute); text-align: center; }
@@ -10023,10 +10018,6 @@ svg.res-glyph {
 
 .pv-line b { color: var(--text-dim); font-weight: 500; }
 
-/* Kutu artık içeriğine göre kısalır; kaydırma yalnız GERÇEKTEN taşarsa. */
-.sheet { overflow-y: hidden; }
-.sheet:hover { overflow-y: auto; }
-
 /* ==========================================================================
    28. MAKRO BİLGİ KARTI — üst çubuktaki ölçülerin geçmişi ve sıralaması
 
@@ -14979,8 +14970,11 @@ body:is(.screen-open, .notify-quiet) .notify-tray { justify-content: center; min
 
 /* Haritadaki state kartı yalnız fare üstündeyken kayıyordu; 720p'de kartın
    altı (hızlı inşa dahil) kimsenin bilmediği bir kaydırmanın arkasındaydı.
-   Kaydırma her zaman açık, yer şimdiden ayrılır (çubuk belirince içerik kaymaz). */
-.sheet, .sheet:hover { overflow-y: auto; scrollbar-gutter: stable; }
+   Kaydırma her zaman açık, yer şimdiden ayrılır (çubuk belirince içerik kaymaz).
+   Yalnız dikeyde: overflow-y auto iken x de auto hesaplanır ve tek piksellik bir
+   taşma kutuyu yana kaydırıp alta yatay çubuk açardı. İçerik genişliğe sığar
+   (scripts/ui/sheet-frame.plan.mjs); taşan olursa layout-probe "hidden … wide" yazar. */
+.sheet { overflow: hidden auto; scrollbar-gutter: stable; }
 
 /* Military: dar sütunda (1366/1280) birim satırı listeden 135-218px genişti,
    Order düğmesi kırpılıyordu. Satır iki kata iner: kimlik + düğmeler üstte,

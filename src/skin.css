@@ -711,19 +711,45 @@
        fotoğraf setinden malzemedir. Kaynak sayfalar assets/incoming/arayuz/
        panel-parcalari.webp ve bos-durum-gravur.webp, dilim slice-sheets.py NATIVE.
    ========================================================================== */
+/* Köşe süslü bilgi çerçevesi hiçbir kutuya bağlı değil (Kerem 2026-11-29: "bu köşeler ne
+   abi"). Resmi ve vurgu eşleri (accent.css) duruyor. */
 :root { --sk-img-bilgi: url('../assets/ui/skin/bilgi-cerceve.webp'); }
 
-/* Bilgi paneli (province, ordu, filo) ve haritada yüzen öteki cam kutular (katman
-   menüsü, harita lejantı, cephe araçları): köşe süslü pirinç çerçeve camın DIŞINA
-   oturur (outset): içerik ve ölçü değişmez, süs yalnız köşede içe girer. Bildirim
-   kartı bilerek dışarıda: sol kenarının rengi olayın tonudur, kartlar üst üste dizilir. */
+/* Bilgi paneli (province, ordu, filo) ve haritada yüzen öteki kutular (katman menüsü,
+   harita lejantı, cephe araçları): harita kipleri kutusu ve küçük haritayla aynı levha
+   (hud.css "YÜZEY DOKUSU"). Bildirim kartı bilerek dışarıda: sol kenarı olayın tonudur.
+   Çerçeve kenarlığın KENDİSİDİR: köşe süslü çerçeve 1 px'lik kenarlıktan 17 px içeri
+   taşıyor, yazı şeridin kenarına yapışıyor, kayan satırlar şeridin üstünden geçiyordu;
+   şimdi kaydırma çerçevenin iç kenarında kesilir. Panelde ve katman menüsünde dolgu
+   eski iç kutuyu korur (1 px + eski dolgu = 13 px + yeni dolgu).
+   Kalınlık var()'lı blok/satır kısaltmasıyla yazılır: açık tema tabandaki "border: 1px …
+   var(--line)"yi bu katmanın üstüne kopyalar, buradan da yalnız var() taşıyan kısaltmayı
+   kopyalar (ui/theme.js SHORTHANDS). "border" border-image'dan önce gelince okunamıyor,
+   kopyalanmıyor: açık temada kenarlık 1 px kalıyordu (ölçüldü). */
+:root { --sk-cerceve-kalinlik: 13px; }
 .sheet,
 .layer-menu,
 .rgo-map-legend,
 .command-tools {
-  border-style: solid;
-  border-image: var(--sk-img-bilgi) 46 / 22px / 5px stretch;
+  border-block: var(--sk-cerceve-kalinlik) solid transparent;
+  border-inline: var(--sk-cerceve-kalinlik) solid transparent;
+  border-image: var(--sk-cerceve-kenar);
+  background: var(--panel-tone), var(--sk-doku) 0 0 / 1254px 1254px repeat, var(--sk-doku-renk);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
+.sheet { padding: 4px; }
+.layer-menu { padding: 0 4px; }
+.rgo-map-legend,
+.command-tools { padding: 0; }
+/* Çerçeve cephe araçlarına eskisinden 8 px fazla yer aldırıyordu: 1920'de tek satır bir
+   pikselle kırılıp "All" tek başına alta iniyordu. Sütun aralığı 8 → 7 px (15 aralık). */
+.command-tools { column-gap: 7px; }
+/* Lejantların eski kenarlık + dolgusu 13 px'ten inceydi (kaynak 5, veri kipi 9 px): iç
+   kutu daralmasın diye en kadarıyla açılır, yoksa kaynak çipleri üçüncü satıra iniyordu. */
+.rgo-map-legend { max-width: 316px; }
+.mode-legend { max-width: 348px; }
+.mode-legend.is-cultures { width: 328px; }
 
 /* Kültür pastası: tırtıllı pirinç halka içinde, kenarı halkanın altına girer. */
 .pv-pie {
