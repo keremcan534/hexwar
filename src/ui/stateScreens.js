@@ -1791,7 +1791,7 @@ export function renderPolitics(game, me, state) {
     kpi({
       label: 'Legitimacy', value: view.legitimacy.gap > 0 ? pts(-view.legitimacy.hit) : 'full',
       sub: view.legitimacy.gap > 0 ? `the people want the ${esc(PARTIES[view.legitimacy.leader].name)}` : '',
-      tip: { text: 'Legitimacy\nIf the people want another party than the one in government, stability pays for it every week.' },
+      tip: { text: `Legitimacy\nIf the people want another party than the one in government, stability pays for it every week.${view.incumbency?.cost > 0.05 ? `\nThe ${esc(view.ruling.name)} have held office ${Math.floor(view.incumbency.years)} years: a long government loses ${num(view.incumbency.cost, 1)} support points (at most ${view.incumbency.max ?? 24}), and the clock resets when another party takes over.` : ''}` },
     }),
   ]);
 

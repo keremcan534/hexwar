@@ -237,17 +237,25 @@ async function leverAudit() {
 
 async function worldAudit(years) {
   section(`PARTİ PROGRAMI — DÜNYA (160×96, ${WORLD_SEEDS.length} tohum × ${years} yıl)`);
-  const ARMS = [
-    { id: 'none', env: { PROGRAMME_ARMS: 'none' } },
-    { id: 'placebo', env: { PROGRAMME_ARMS: 'none', HX_PLACEBO: '1' } },
-    { id: 'all', env: { PROGRAMME_ARMS: 'all' } },
-    ...SECTION_IDS.map((id) => ({ id, env: { PROGRAMME_ARMS: id } })),
+  // `--incumbency`: ağaç açık, iktidar yıpranması (politics.INCUMBENCY) kapalı taban ↔ açık.
+  // Kol adları aynı kalır (`none` taban, `all` deneme) ki tablolar ortak olsun.
+  const incumbency = args.includes('--incumbency');
+  const ARMS = incumbency ? [
+    { id: 'none', env: { PROGRAMME_ARMS: 'all', INCUMBENCY: '0' } },
+    { id: 'placebo', env: { PROGRAMME_ARMS: 'all', INCUMBENCY: '0', HX_PLACEBO: '1' } },
+    { id: 'all', env: { PROGRAMME_ARMS: 'all', INCUMBENCY: '1' } },
+  ] : [
+    { id: 'none', env: { PROGRAMME_ARMS: 'none', INCUMBENCY: '0' } },
+    { id: 'placebo', env: { PROGRAMME_ARMS: 'none', INCUMBENCY: '0', HX_PLACEBO: '1' } },
+    { id: 'all', env: { PROGRAMME_ARMS: 'all', INCUMBENCY: '0' } },
+    ...SECTION_IDS.map((id) => ({ id, env: { PROGRAMME_ARMS: id, INCUMBENCY: '0' } })),
   ];
+  if (incumbency) console.log('  Kollar: none = ağaç açık, yıpranma kapalı · all = ikisi de açık');
   // Kol ortam değişkeniyle seçilir; runWorkers ortamı süreçten miras alır, kol başına ayrı havuz.
   // `--arms all,conservative`: yalnız bu kollar koşar, ötekiler son ham sonuçtan okunur (ağaç
   // değeri değişince `none` ve `placebo` değişmez: ağaç orada kapalıdır).
   const { existsSync, readFileSync, mkdirSync, writeFileSync } = await import('node:fs');
-  const file = fileURLToPath(new URL('./_tmp/programme-world.json', import.meta.url));
+  const file = fileURLToPath(new URL(incumbency ? './_tmp/programme-incumbency.json' : './_tmp/programme-world.json', import.meta.url));
   const only = args.includes('--arms') ? args[args.indexOf('--arms') + 1].split(',') : null;
   const out = only && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   if (only) console.log(`  Yeniden koşan kollar: ${only.join(', ')}; ötekiler ${file}`);
@@ -276,11 +284,19 @@ async function worldAudit(years) {
     { label: 'iktidar değişimi', get: (r) => r.changes },
     { label: 'kademe/ulus', get: (r) => n2(r.adoptedPerNation) },
     { label: 'C/L/N/S yönetim', get: (r) => SECTION_IDS.map((id) => pct(r.ruled[id] ?? 0)).join(' ') },
+    { label: 'C/L/N/S kademe/ulus', get: (r) => SECTION_IDS.map((id) => n2((r.spent?.[id] ?? 0) / Math.max(1, r.nations))).join(' ') },
     { label: 'istikrar', get: (r) => pct(r.all.stability) },
     { label: 'çıktı/M', get: (r) => n2(r.all.outputPc) },
     { label: 'araştırma', get: (r) => n2(r.all.research) },
     { label: 'sn', get: (r) => r.secs },
   ]));
+  if (incumbency) {
+    mkdirSync(fileURLToPath(new URL('./_tmp/', import.meta.url)), { recursive: true });
+    writeFileSync(file, JSON.stringify(out, null, 1));
+    console.log(`
+  Ham sonuç: ${file}`);
+    return;
+  }
   sub('Tek bölüm kolu: o partinin yönettiği ulus-örneklerde hedef ölçü (kol − none, placebo − none)');
   const prow = [];
   for (const party of SECTION_IDS) {

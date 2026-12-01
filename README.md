@@ -507,7 +507,8 @@ yetki o partinin bölümünde bir reform kademesi alır. Bölüm üç sütun × 
 satırdır, satırlar 4/8/12/16 kademede açılır, okla bağlı düğüm üstündekini tam
 ister. Reform yalnız partisi hükûmetteyken çalışır, iktidar değişince **uyur**
 (kaybolmaz); her bölümün iki **yasalaşmış** düğümü kim yönetirse yönetsin
-çalışır. Etkiler değiştirici toplamına yazılır; YZ ve AUTO kabinesi aynı kapıdan
+çalışır. Hükûmet yıprandıkça (yılda 3 ham destek puanı, en çok 24) halk başka partiye döner;
+böylece başka bölümler de açılır. Etkiler değiştirici toplamına yazılır; YZ ve AUTO kabinesi aynı kapıdan
 (`programme.adoptReform`) kişiliğine göre seçer. Kod: `src/game/programmeDefs.js`
 (ağaç), `src/game/programme.js` (yetki, kademe, YZ, döküm),
 `src/ui/programmeScreen.js`; ikonlar `assets/programme/` (kaynak sayfalar

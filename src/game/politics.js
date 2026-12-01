@@ -137,6 +137,8 @@ function freshPolitics(world, nation) {
     laws: Object.fromEntries(LAW_IDS.map((id) => [id, LAWS[id].default])),
     lawLocks: {},
     rulingLock: 0,
+    // İktidar yıpranmasının saati (INCUMBENCY): hükûmetin kurulduğu hafta.
+    rulingSince: world?.turn ?? 0,
     nextElection: 52 + ((nation.id * 37) % ELECTION_WEEKS),
     advisors: { economy: null, military: null, political: null },
     candidates: null,
@@ -447,6 +449,7 @@ export function appointGovernment(game, nation, partyId) {
 export function setRuling(game, nation, partyId, turn) {
   if (nation.politics.ruling === partyId) return;
   nation.politics.ruling = partyId;
+  nation.politics.rulingSince = turn;
   refreshModifiers(nation, turn);
   if (nation.id === game.turns?.playerNation) {
     game.turns.addLog(`${PARTIES[partyId].name} now form the government.`, { kind: 'POLITICS' });
@@ -762,6 +765,24 @@ function warPosture(world, nation) {
   return { offensive, defensive };
 }
 
+/**
+ * İKTİDAR YIPRANMASI (2026-12-02, TASARIM §20): hükûmetteki parti her yıl ham
+ * destekten PER_YEAR puan yitirir (en çok MAX), iktidardan düşünce saat sıfırlanır.
+ * Neden: 160×96 × 30 yılda ~70 ulusta yalnız 43 hükûmet değişimi vardı, ulus-haftaların
+ * %70'inde Muhafazakârlar yönetiyordu ve parti programı (programme.js) istikrarla
+ * iktidarı daha da besliyordu: dört bölümlü ağacın öteki bölümleri pek açılmıyordu.
+ * Oyuncu yıpranmayı devletin rotasıyla (COURSE) karşılayabilir.
+ */
+export const INCUMBENCY = { enabled: true, PER_YEAR: 3, MAX: 24 };
+
+/** Hükûmetin iktidardaki yılları ve desteğine yazılan bedel (ham puan). */
+export function incumbencyOf(nation, turn) {
+  const politics = nation?.politics;
+  if (!INCUMBENCY.enabled || !politics) return { years: 0, cost: 0, max: INCUMBENCY.MAX };
+  const years = Math.max(0, (turn - (politics.rulingSince ?? 0)) / 52);
+  return { years, cost: Math.min(INCUMBENCY.MAX, years * INCUMBENCY.PER_YEAR), max: INCUMBENCY.MAX };
+}
+
 /** Parti desteği hedefleri (toplam 100'e normalize). */
 export function supportTargets(world, nation, { turn, kin, wave = {} }) {
   const economy = nation.economy ?? {};
@@ -784,6 +805,8 @@ export function supportTargets(world, nation, { turn, kin, wave = {} }) {
   // Devletin rotası yakın partileri çeker (köşede +24/−8, merkezde 0).
   const course = nation.politics.course;
   if (course) for (const id of PARTY_IDS) raw[id] += COURSE.PULL * (4 * courseWeight(course, id) - 1);
+  // İktidar yıpranması: halk uzun hükûmetten bıkar.
+  if (PARTIES[nation.politics.ruling]) raw[nation.politics.ruling] -= incumbencyOf(nation, turn ?? 0).cost;
   let sum = 0;
   for (const id of PARTY_IDS) {
     raw[id] = Math.max(2, raw[id]);
@@ -1267,6 +1290,8 @@ export function governmentView(world, nation, turn = world.turn ?? 0) {
     ruling: rulingParty(nation),
     leader: PARTIES[leadingParty(nation)],
     legitimacy: legitimacyOf(nation),
+    // İktidar yıpranması: hükûmetin yılları ve desteğine yazılan bedel.
+    incumbency: incumbencyOf(nation, turn),
     support: PARTY_IDS.map((id) => ({
       ...PARTIES[id],
       support: politics.support[id] ?? 0,

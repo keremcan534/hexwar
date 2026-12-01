@@ -25,6 +25,7 @@ import { EVENT_CARDS, resolveCard } from '../../src/game/eventCards.js';
 import { DIP_AI, DIP_ARM_IDS } from '../../src/game/dipDefs.js';
 import { POLICY_AI, POLICY_ARM_IDS } from '../../src/game/policyDefs.js';
 import { PROGRAMME_AI, PROGRAMME_ARM_IDS } from '../../src/game/programmeDefs.js';
+import { INCUMBENCY } from '../../src/game/politics.js';
 import { LEADER_TEST, TRAITS } from '../../src/game/leaderDefs.js';
 import { trespasses } from '../../src/game/withdrawal.js';
 
@@ -83,6 +84,8 @@ import { trespasses } from '../../src/game/withdrawal.js';
     }
     for (const id of PROGRAMME_ARM_IDS) PROGRAMME_AI[id] = on.has(id);
   }
+  // İKTİDAR YIPRANMASI (politics.INCUMBENCY): `INCUMBENCY=0` kapalı kol.
+  if ((process.env.INCUMBENCY ?? '1').trim() === '0') INCUMBENCY.enabled = false;
 }
 
 /**
