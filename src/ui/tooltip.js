@@ -13,7 +13,8 @@
 // dinleyiciyi yeniden bağlamak demekti — ve bir tazelemeyi unutan ekran sessizce
 // tooltip'siz kalırdı. Onun yerine kök bir dinleyici vardır; öğeler yalnız
 // `data-tip="saglayici"` (+ isteğe bağlı `data-tip-arg`) taşır. Yeni bir
-// tooltip eklemek = bir öznitelik yazmak.
+// tooltip eklemek = bir öznitelik yazmak. Kartın komşu panele taşmaması da
+// bir özniteliktir: `data-tip-bounds` taşıyan kutunun kaynakları (bkz. sideBounds).
 //
 // NEDEN GEOMETRİ: kart tıklamayı yutmaz (pointer-events yalnız terimlerde
 // açık, bkz. styles.css §29). Kartın altındaki düğmeye yapılan tık o düğmeye
@@ -397,11 +398,32 @@ function onScroll(event) {
 const clampTo = (value, min, max) => Math.max(min, Math.min(value, max));
 
 /**
+ * Kartın yatay sınırı: kaynağı (iç katmanda zincirin kökü) `data-tip-bounds` taşıyan
+ * kutunun içindeyse o kutunun yan kenarları, değilse ekran. Seçilen öğenin eylem
+ * düğmesi yandaki panelde durduğunda kart o panele taşmaz: parti programı ağacının
+ * sağ bölümündeki düğümün kartı incelemedeki Adopt'u örtüyordu ve düğmeye giden imleç
+ * kartın dikdörtgeninde kaldığı için kart tıklayana dek kapanmıyordu.
+ */
+function sideBounds(anchor, depth, vw, width) {
+  const root = depth > 0 ? layers[0]?.source : anchor;
+  const region = root?.closest?.('[data-tip-bounds]');
+  if (region) {
+    const r = localRect(region);
+    const lo = Math.max(EDGE, r.left);
+    const hi = Math.min(vw - EDGE, r.right);
+    // Kartı almayan dar kutuda ekran sınırı geçerli: örtmek, sığmayıp kesilmekten iyidir.
+    if (hi - lo >= width) return { lo, hi };
+  }
+  return { lo: EDGE, hi: vw - EDGE };
+}
+
+/**
  * Yerleşim. Birinci katman kaynağın altına, sığmazsa üstüne; ikisi de
  * yetmezse YANINA (tam ekran boyu) açılır, o da olmazsa geniş tarafa boyu
  * kısılıp kaydırılır — kaynağı hiç örtmez. İç katman üst kartın yanına
  * açılır (sağ, kenarda sol): terimin altına açılan kart üst kartın kalan
- * satırlarını ve öteki terimleri örtüyordu (T-05).
+ * satırlarını ve öteki terimleri örtüyordu (T-05). Yatayda sideBounds'un
+ * kenarları içinde kalır.
  */
 function place(card, anchor, depth) {
   // Bütün hesap YEREL px'te (ui/uiScale.js): kart yakınlaştırılmış bir
@@ -416,14 +438,15 @@ function place(card, anchor, depth) {
   card.style.top = '0px';
   card.style.maxHeight = `${vh - EDGE * 2}px`;
   let box = localRect(card);
-  const fitsRight = (x) => x + box.width <= vw - EDGE;
+  const { lo, hi } = sideBounds(anchor, depth, vw, box.width);
+  const fitsRight = (x) => x + box.width <= hi;
   let left = null;
   let top = null;
 
   if (depth > 0 && layers[depth - 1]) {
     const parent = localRect(layers[depth - 1].card);
     if (fitsRight(parent.right + GAP)) left = parent.right + GAP;
-    else if (parent.left - GAP - box.width >= EDGE) left = parent.left - GAP - box.width;
+    else if (parent.left - GAP - box.width >= lo) left = parent.left - GAP - box.width;
     if (left != null) {
       // Terimin satırına hizalı: göz satırdan karta yatay kayar.
       top = clampTo(a.top - 8, EDGE, vh - box.height - EDGE);
@@ -436,7 +459,7 @@ function place(card, anchor, depth) {
         box = localRect(card);
       }
       top = below >= above ? parent.bottom + GAP : parent.top - GAP - box.height;
-      left = clampTo(parent.left, EDGE, vw - box.width - EDGE);
+      left = clampTo(parent.left, lo, hi - box.width);
     }
   } else {
     const below = vh - EDGE - (a.bottom + GAP);
@@ -446,7 +469,7 @@ function place(card, anchor, depth) {
     else if (fitsRight(a.right + GAP)) {
       left = a.right + GAP;
       top = clampTo(a.top, EDGE, vh - box.height - EDGE);
-    } else if (a.left - GAP - box.width >= EDGE) {
+    } else if (a.left - GAP - box.width >= lo) {
       left = a.left - GAP - box.width;
       top = clampTo(a.top, EDGE, vh - box.height - EDGE);
     } else {
@@ -458,7 +481,7 @@ function place(card, anchor, depth) {
       // Yatay: sola hizalı başlar, sağa taşarsa kaynağın sağ kenarına yaslanır.
       left = a.left;
       if (!fitsRight(left)) left = a.right - box.width;
-      left = clampTo(left, EDGE, vw - box.width - EDGE);
+      left = clampTo(left, lo, hi - box.width);
     }
   }
   card.style.left = `${Math.round(left)}px`;

@@ -193,10 +193,12 @@ export function renderProgramme(game, me, state) {
     <span class="tq-keys"><b>Click</b> select · <b>Double-click</b> or <kbd>Enter</kbd> adopt a rank · <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move · rows open after 4, 8, 12 and 16 reforms</span>
   </div>`;
 
+  // Ağacın kartları ağacın içinde kalır (data-tip-bounds, tooltip.js sideBounds): sağ
+  // bölümün düğüm kartı incelemeye taşıp seçili düğümün Adopt'unu örtüyordu.
   return `<div class="prg-screen tq">
     ${kpis}
     <div class="prg-body">
-      <div class="prg-tree">${view.sections.map((section) => sectionHtml(view, section, inspect)).join('')}</div>
+      <div class="prg-tree" data-tip-bounds>${view.sections.map((section) => sectionHtml(view, section, inspect)).join('')}</div>
       <aside class="prg-inspector tq-inspector" data-prg-inspector aria-live="polite">${programmeInspector(view, inspect)}</aside>
     </div>
     ${legend}

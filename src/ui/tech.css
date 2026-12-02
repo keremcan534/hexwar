@@ -41,6 +41,20 @@
 /* Düğmeler plakanın altında durur (technologyScreen.techInspector): ortak kuralın auto
    payı boş alanı üstlerine koyup onları ve altlarındaki her şeyi dibe itiyordu. */
 .tech-inspector .tq-actions { margin-top: 0; }
+/* Alçak pencere: 1366×768'de inceleme 383 px. Düğmeler plakanın altına çıkınca etkiler
+   56 teknolojinin 56'sında kutunun dibinde kalıyordu (tık yalnız seçtiğinden beri asıl yol
+   "tıkla, etkiyi oku, düğmeye bas"). Plaka parti programındaki gibi kısalır, iki düğme
+   yan yana durur; kısayollar lejantta yazılı olduğundan düğmede tekrarlanmaz. */
+@media (max-height: 900px) {
+  .tech-inspector.tq-inspector { gap: 8px; padding: 10px 12px; }
+  .tech-inspector .tq-hero { height: 128px; }
+  .tech-inspector .tq-hero-art > .tech-art { width: 84px; height: 84px; margin-bottom: 30px; }
+  .tech-inspector .tq-hero-art > :is(.art, .sketch) { width: 72px; height: 72px; margin-bottom: 30px; }
+  .tech-inspector .tq-actions { flex-direction: row; }
+  .tech-inspector .tq-actions .k-btn { flex: 1 1 auto; justify-content: center; }
+  .tech-inspector .tq-actions .k-btn kbd { display: none; }
+  .tech-inspector .tq-desc { font-size: 14px; }
+}
 
 /* Müze plakası: sikke ortada büyük, adı altında; zemin lacivert kadife. */
 .tq-hero.has-art { background: radial-gradient(70% 90% at 50% 38%, #14263a 0%, #0a1622 70%, #070f17 100%); }

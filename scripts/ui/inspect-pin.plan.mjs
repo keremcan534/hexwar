@@ -3,6 +3,9 @@
 // teknoloji (F9) ekranında GERÇEK fareyle: soldaki düğüme tıkla, sağdaki Adopt / Research now
 // düğmesine başka düğümlerin üstünden en az 12 ara noktayla git, her noktada incelemenin
 // kımıldamadığını ölç, düğmeye tıkla; uygulananın tıklanan düğüm olduğunu oyun durumundan oku.
+// İnceleme bulguları (aynı gün): başka bir düğümün bilgi kartı Adopt'u örtmemeli (her düğümde
+// kart açılana dek dur, düğmeye yürü, kartın düğmeyi ne kadar örttüğünü ölç); teknoloji
+// incelemesinde düğmeler ve Effects bloğu her teknolojide kaydırmadan görünmeli.
 //   PORT=41961 node scripts/dev-server.mjs
 //   node scripts/ui/hx.mjs --plan scripts/ui/inspect-pin.plan.mjs --gpu --w 1920 --h 1080 \
 //     --server http://127.0.0.1:41961 --port 9801 --out .shots/program
@@ -16,6 +19,26 @@ const centerOf = (hx, sel) => hx.ev(`(() => {
   if (!el) return null;
   const r = el.getBoundingClientRect();
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+})()`);
+
+/** Açık bilgi kartlarının seçicideki öğeyi örttüğü en büyük pay (0-1) ve o kartın başlığı. */
+const coverOf = (hx, sel) => hx.ev(`(() => {
+  const el = document.querySelector(${JSON.stringify(sel)});
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  let frac = 0;
+  let card = null;
+  for (const c of document.querySelectorAll('.tip-card')) {
+    if (getComputedStyle(c).visibility === 'hidden') continue;
+    const q = c.getBoundingClientRect();
+    const w = Math.max(0, Math.min(q.right, r.right) - Math.max(q.left, r.left));
+    const h = Math.max(0, Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top));
+    if (w * h / (r.width * r.height) > frac) {
+      frac = w * h / (r.width * r.height);
+      card = c.querySelector('.tip-head b')?.textContent ?? null;
+    }
+  }
+  return { frac: Math.round(frac * 100) / 100, card };
 })()`);
 
 /**
@@ -129,6 +152,8 @@ async function programme(hx) {
     for (const id of again.over) if (!walked.over.includes(id)) walked.over.push(id);
   }
   const atButton = await hx.ev(`({ h3: document.querySelector('[data-prg-inspector] h3')?.textContent, hit: document.elementFromPoint(${Math.round(button.x)}, ${Math.round(button.y)})?.closest('[data-prg-adopt]')?.dataset.prgAdopt ?? null })`);
+  // Yoldaki düğümde açılan kart düğmenin üstünde kalmamalı (kart ağacın içinde açılır).
+  atButton.cover = await coverOf(hx, `[data-prg-adopt="${pick.target}"]`);
   await hx.shot(`pin-prg-button-${hx.W}`);
   await hx.click(button.x, button.y);
   await hx.sleep(500);
@@ -167,7 +192,66 @@ async function programme(hx) {
     ok: walked.seen.length >= 12 && drift.length === 0 && changed.length === 1 && changed[0] === pick.target
       && (afterClick.ranks[pick.target] ?? 0) === (before.ranks[pick.target] ?? 0)
       && (after.ranks[pick.target] ?? 0) === (before.ranks[pick.target] ?? 0) + 1 && settled.sel === pick.target
-      && (!dbl || dbl.after === dbl.before + 1),
+      && (!dbl || dbl.after === dbl.before + 1) && atButton.cover.frac <= 0.05,
+  };
+}
+
+/**
+ * Bütün düğümlerin kartı: seçili düğüm sabitken her düğümde kart açılana dek dur (0.9 sn),
+ * imleci 8 adımda Adopt'a götür, 0.4 sn sonra kartın düğmeyi örttüğü payı ölç. Önce sağ
+ * bölümün düğüm kartı incelemeye taşıyordu, imleç kartın içinde kaldığından da kapanmıyordu.
+ */
+async function programmeCards(hx) {
+  await hx.key('F1');
+  await hx.sleep(900);
+  const pick = await hx.ev(`(() => {
+    const b = document.querySelector('.prg-sec.is-governing .prg-node:not(.is-maxed)');
+    return b ? { id: b.dataset.prgNode, name: b.querySelector('b')?.textContent ?? null } : null;
+  })()`);
+  if (!pick) return { error: 'no unfinished reform in the governing section' };
+  const p = await centerOf(hx, `.prg-node[data-prg-node="${pick.id}"] .prg-ico`);
+  await hx.click(Math.round(p.x), Math.round(p.y));
+  await hx.sleep(300);
+  const sel = `[data-prg-adopt="${pick.id}"]`;
+  const button = await centerOf(hx, sel);
+  if (!button) return { error: 'no Adopt button', pick };
+  const neutral = await centerOf(hx, '.prg-screen .k-kpi');
+  const ids = await hx.ev(`[...document.querySelectorAll('.prg-node')].map((b) => b.dataset.prgNode)`);
+  const rows = [];
+  let worst = null;
+  for (const id of ids) {
+    if (id === pick.id) continue;
+    await hx.mouse('mouseMoved', Math.round(neutral.x), Math.round(neutral.y));
+    await hx.sleep(350);
+    const n = await centerOf(hx, `.prg-node[data-prg-node="${id}"] .prg-ico`);
+    await hx.mouse('mouseMoved', Math.round(n.x), Math.round(n.y));
+    await hx.sleep(900);
+    const opened = await hx.ev(`document.querySelector('.tip-card .tip-head b')?.textContent ?? null`);
+    for (let k = 1; k <= 8; k++) {
+      await hx.mouse('mouseMoved', Math.round(n.x + (button.x - n.x) * k / 8), Math.round(n.y + (button.y - n.y) * k / 8));
+      await hx.sleep(30);
+    }
+    await hx.sleep(400);
+    const cover = await coverOf(hx, sel);
+    const h3 = await hx.ev(`document.querySelector('[data-prg-inspector] h3')?.textContent ?? null`);
+    rows.push({ id, opened, cover: cover.frac, h3 });
+    if (cover.frac > 0.05 && (!worst || cover.frac > worst.cover)) {
+      worst = { id, ...cover };
+      await hx.shot(`pin-prg-cover-${hx.W}`);
+    }
+  }
+  const covered = rows.filter((r) => r.cover > 0.05);
+  const drift = rows.filter((r) => r.h3 !== pick.name);
+  await hx.key('Escape');
+  await hx.sleep(300);
+  return {
+    pick: pick.id,
+    nodes: rows.length,
+    cardsOpened: rows.filter((r) => r.opened).length,
+    covered: covered.map((r) => [r.id, r.cover]),
+    worst,
+    drift: drift.length,
+    ok: rows.length > 40 && covered.length === 0 && drift.length === 0 && rows.filter((r) => r.opened).length === rows.length,
   };
 }
 
@@ -261,11 +345,51 @@ async function technology(hx) {
   };
 }
 
+/**
+ * Teknoloji incelemesi kaydırmadan okunur: her teknolojiyi seç (odak), incelemenin görünen
+ * alanında düğmeler ve Effects bloğunun tamamı. Düğmeler plakanın altına taşınınca 1366×768'de
+ * Effects 56 teknolojinin 56'sında kutunun dibinde kalıyordu.
+ */
+async function techFit(hx) {
+  await hx.key('F9');
+  await hx.sleep(1200);
+  const fit = await hx.ev(`(async () => {
+    const panel = document.querySelector('[data-tech-inspector]');
+    const out = { techs: 0, withButtons: 0, buttonsHidden: [], effectsHidden: [], buttonOverflow: [] };
+    for (const node of document.querySelectorAll('.tech-node')) {
+      node.focus({ preventScroll: true });
+      await new Promise((r) => setTimeout(r, 0));
+      panel.scrollTop = 0;
+      out.techs++;
+      const pr = panel.getBoundingClientRect();
+      const bottom = Math.min(pr.top + panel.clientTop + panel.clientHeight, innerHeight);
+      const seen = (el) => { const r = el.getBoundingClientRect(); return r.top >= pr.top - 1 && r.bottom <= bottom + 1; };
+      const buttons = [...panel.querySelectorAll('.tq-actions .k-btn')];
+      if (buttons.length) out.withButtons++;
+      if (buttons.some((b) => !seen(b))) out.buttonsHidden.push(node.dataset.tech);
+      for (const b of buttons) if (b.scrollWidth > b.clientWidth + 1) out.buttonOverflow.push(node.dataset.tech);
+      const eff = [...panel.querySelectorAll('.tq-sec')].find((s) => /effects/i.test(s.querySelector('small')?.textContent ?? ''));
+      if (eff && !seen(eff)) out.effectsHidden.push(node.dataset.tech);
+    }
+    return out;
+  })()`);
+  await hx.key('Escape');
+  await hx.sleep(300);
+  return {
+    ...fit,
+    buttonsHidden: fit.buttonsHidden.length, effectsHidden: fit.effectsHidden.length, buttonOverflow: fit.buttonOverflow.length,
+    samples: [...fit.effectsHidden, ...fit.buttonsHidden].slice(0, 5),
+    ok: fit.techs > 40 && fit.withButtons > 0 && !fit.buttonsHidden.length && !fit.effectsHidden.length && !fit.buttonOverflow.length,
+  };
+}
+
 export default async function plan(hx) {
   await hx.sleep(2000);
   await hx.inject(join(hx.probes, 'layout-probe.js'));
   await hx.weeks(2);
   const prg = await programme(hx);
+  const prgCards = await programmeCards(hx);
   const tech = await technology(hx);
-  return { prg, tech };
+  const fit = await techFit(hx);
+  return { ok: prg.ok && prgCards.ok && tech.ok && fit.ok, prg, prgCards, tech, fit };
 }
