@@ -2,18 +2,36 @@
 //
 // Portreler ChatGPT sayfalarından dilimlenir (assets/incoming/URETIM-LISTESI.md
 // "Lider portreleri"): `assets/leaders/<sayfa>-NN.webp`. Sayfası gelmemiş rol
-// subay vesikalıklarıyla (aynı fotoğraf dili) durur; bir sayfa dilimlenince adı
-// READY_SHEETS'e yazılır, başka kod değişmez. Kadın yüzü olmayan yedek setin
-// erkek fotoğrafını kadın lidere takmamak için o durumda adın baş harfleri basılır.
+// subay vesikalıklarıyla (aynı fotoğraf dili) durur; bir sayfa dilimlenince adı ve
+// çıkarılan kareleri READY_SHEETS'e yazılır, başka kod değişmez. Kadın yüzü olmayan
+// yedek setin erkek fotoğrafını kadın lidere takmamak için o durumda adın baş harfleri
+// basılır.
 //
 // Sayı üretmez: `leaderView`in kaydını basar.
 
 import { calendarYear } from '../game/calendar.js';
+import { FACES } from '../game/leaderDefs.js';
 import { esc, tipAttr } from './kit.js';
 import { liderYedekYuzu } from './icons/subaylar.js';
 
-/** Dilimlenip oyuna giren sayfalar. Yeni sayfa = buraya tek satır. */
-const READY_SHEETS = new Set([]);
+/**
+ * Dilimlenip oyuna giren sayfalar: ad → çıkarılan kare numaraları. Yeni sayfa = buraya
+ * tek satır. Kerem 2026-11-29: dönem havası için portre havuzunda siyah tenli yüz yok
+ * (subaylar.js DISLANAN ile aynı kural). Üretici bunu kaçırabildiği için sayfa, karelerine
+ * bakılmadan yazılmaz; çıkacak yüz yoksa liste boş kalır.
+ */
+const READY_SHEETS = new Map([]);
+
+/** Çıkarılan karenin yerine aynı bloktan sonraki kare: kadın lider kadın satırında kalır. */
+function sheetFace(skip, face) {
+  const [lo, hi] = face >= FACES.WOMEN_FROM ? [FACES.WOMEN_FROM, FACES.PER_SHEET] : [1, FACES.WOMEN_FROM - 1];
+  const span = hi - lo + 1;
+  for (let step = 0; step < span; step++) {
+    const cell = lo + ((face - lo + step) % span);
+    if (!skip.includes(cell)) return cell;
+  }
+  return null;
+}
 
 /** Devlet adamı kıyafeti Büyük Savaş'ta değişir: iki dönem, iki sayfa. */
 const LATE_ERA = 1919;
@@ -30,7 +48,9 @@ const two = (value) => String(value).padStart(2, '0');
 /** Fotoğrafın yolu; yedek yoksa (kadın lider, sayfa gelmemiş) null. */
 function photoSrc(leader, sinceYear) {
   const sheet = sheetOf(leader, sinceYear);
-  if (READY_SHEETS.has(sheet)) return `assets/leaders/${sheet}-${two(leader.face)}.webp`;
+  const skip = READY_SHEETS.get(sheet);
+  const face = skip && sheetFace(skip, leader.face);
+  if (face) return `assets/leaders/${sheet}-${two(face)}.webp`;
   if (leader.female) return null;
   // Ad da karışır: rol başına yüz aralığı dar, komşu ülkelerin lideri aynı yüzü almasın.
   return liderYedekYuzu([...leader.name].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, leader.face));
