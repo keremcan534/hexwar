@@ -51,20 +51,29 @@ Mimari ve tasarım kararları için [README.md](README.md).
   `color: var(--gold…)` de çözülür): pirinç yalnız malzemedir (çerçeve, düğme, doku).
   Uyarı kehribarı (doygunluk ≥0.12) bandın dışındadır.
   Temadan bağımsız ikinci eksen VURGU RENGİDİR (Settings → Display → Accent colour,
-  denetim `?accent=steel`): Brass, Steel blue, Silver, Verdigris. Renkli bildirimler
+  denetim `?accent=steel`): Bronze (varsayılan), Steel blue, Silver, Verdigris. Renkli bildirimler
   `theme.js accentColor` ile OKLCH'de döner (yalnız pirinç bandı; tehlike kırmızısı,
   olumlu yeşil, uyarı kehribarı ve harita aynı kalır); dokular
   `scripts/art/accent-skin.py` ile `assets/ui/skin/<vurgu>/` altına üretilir, bağları
   `src/accent.css` (katman accent-fix). Yeni doku eklersen betiği yeniden koş.
 - Gösterge ikonu (üst çubuk `.tb-socket`, ekran kartı `.k-kpi-ico`) tırtıllı
   pirinç bir sikkedir: malzemesi skin.css'te, ikon ortada ve diski doldurur.
-  Saat birimi döner rakam sayacıdır (2026-11-28, Kerem konsept B): gün | ay | yıl
-  pencereleri, beş pirinç hız kolu, oynat/duraklat şalteri, +/−; parçalar fotoğraf
-  gerçekliğinde Codex resmidir (2026-11-29, Blender sürümü "uyumsuz" bulundu; URETIM-LISTESI
-  §31, `assets/ui/clock3`, yerleşim levha resminin oranından), rakamlar HTML'dir
-  (hud.js `renderDate` değişen pencereyi döndürür), JS yalnız `.active` ve kökte
-  `.is-paused` yazar (hud.css "DÖNER SAYAÇ"). Resmi gelmemiş teknoloji satırının
+  Saat birimi kanatlı küredir (2026-12-02, Kerem konsept C): sol kanat takvim kartı, ortada
+  kriz küresi, sağ kanat altı daktilo tuşu (duraklat + beş hız); parçalar Codex fotoğrafıdır
+  (`assets/ui/clock4`, URETIM-LISTESI §33), tıklama alanı kanadın bütün boyudur, JS yalnız
+  `.active` ve kökte `.is-paused` yazar (hud.css "KANATLI KÜRE"). Resmi gelmemiş teknoloji satırının
   teknik çizimini gösterir (glyphs.js `sketch`, art.js `FOLDER_SKETCH`).
+- YAKINLIK (2026-12-02, Kerem: "bir sayı direkt ismin yanında yazması gerekirken ekranın diğer
+  tarafında"): bir adın sayısı adın hemen sağındadır, çubuk sayıdan SONRA gelir, başlığın düğmesi
+  ve bedeli başlığın yanındadır; alt alta satırlar sütunu `subgrid` ile paylaşır (`column-gap:
+  inherit`, yoksa sütunlar yapışır). Kurallar `src/ui/proximity.css`, ölçü
+  `node scripts/ui/hx.mjs --plan scripts/ui/proximity.plan.mjs --gpu --w 1536 --h 864` (72 px üstü
+  boşluk 0). Aynı dosyanın sonu alçak pencere sığmasıdır.
+- SARILIK (2026-12-02): pirinç dokular `scripts/art/debrass.py` ile soluklaştırıldı, varsayılan
+  vurgu Bronze; ölçü `scripts/ui/sarilik.py` (ekran görüntüsünde sarı yükü).
+  Düğmeler 3B'dir: gövde Blender (`scripts/art/bake_buttons.py`), yüzünde eski çizik dokusu;
+  AUTO şalteri, meclis koltukları, rota levhası `scripts/art/bake_controls.py` →
+  `assets/ui/parts3d`. Boya katsayısı değişince `accent-skin.py` yeniden koşar (2 dk+).
 - Yaşayan dünya `src/render/living/`: mevsim kara malzemesinin içinde
   (`seasonGLSL.js`, iklim yükseklik dokusunun boş kanallarında, `climate.js`);
   buz, bulut, cephe, gece, maket, duman, gemi ve tren `#map-living` tuvalinde
