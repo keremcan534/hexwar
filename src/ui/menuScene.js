@@ -146,6 +146,8 @@ export function syncSceneVideo(art, scene) {
     if (next.readyState >= 2) reveal(next);
   } else {
     next.classList.remove('is-ready');
+    // Oynama, yüklenme anında da beklemeli: sync() ilk kare gelmeden play() çağırıyordu.
+    next.hold = true;
     next.src = scene.video;
   }
   sync();
