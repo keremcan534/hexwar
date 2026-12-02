@@ -16,7 +16,8 @@ import { FUND_FLOOR_WEEKS, RESOURCES, RESOURCE_IDS, TRADE } from './defs.js';
 import { lawOption } from '../laws.js';
 import { mod } from '../modifiers.js';
 import { settle } from '../treasury.js';
-import { deed, noteDiplomacy } from '../relations.js';
+import { deed, noteDiplomacy, tradePactPairs } from '../relations.js';
+import { TRADE_PACT } from '../dipDefs.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -175,6 +176,12 @@ export function clearTrade(world, turn) {
     appeal[nation.id] = Math.max(0.1,
       (lawOption(nation, 'trade').exportIncome ?? 1) * (1 + mod(nation, 'exportIncome')));
   }
+  // TİCARET ANTLAŞMASI (TASARIM §21): ortağın teklifi alıcı sırasında
+  // PREFERENCE katıyla tartılır ve yasa payının üstündeki fazlası yalnız ortağa
+  // açılır (aşağıdaki antlaşma geçişi). Antlaşma yoksa `pacts` null, ağırlık
+  // 1 (× 1 kayan noktada tamdır): takas bayt bayt eskisi.
+  const pacts = tradePactPairs(world, turn);
+  const prefer = (i, e) => (pacts?.has(i * n + e) ? TRADE_PACT.PREFERENCE : 1);
   for (const id of RESOURCE_IDS) {
     const offers = new Float64Array(n);
     const wants = new Float64Array(n);
@@ -213,12 +220,13 @@ export function clearTrade(world, turn) {
             if (embargoed(world, i, e)) continue;
             const route = routeOf(i, e);
             if (route.route <= 0) continue;
-            options.push({ e, route });
-            reach += offers[e] * appeal[e];
+            const weight = prefer(i, e);
+            options.push({ e, route, weight });
+            reach += offers[e] * appeal[e] * weight;
           }
           if (!(reach > 0)) continue;
           for (const option of options) {
-            const share = wants[i] * offers[option.e] * appeal[option.e] / reach;
+            const share = wants[i] * offers[option.e] * appeal[option.e] * option.weight / reach;
             asked[option.e] += share;
             plan.push({ i, e: option.e, share, route: option.route });
           }
@@ -246,6 +254,54 @@ export function clearTrade(world, turn) {
         for (let k = 0; k < n; k++) {
           offers[k] = Math.max(0, offers[k] - usedOffer[k]);
           wants[k] = Math.max(0, wants[k] - gotWant[k]);
+        }
+      }
+    }
+    // ANTLAŞMA GEÇİŞİ: ortağın kalan açığı, ihracatçının yasa payında tuttuğu
+    // fazladan (fazla − teklif) karşılanır. Korumacı ülke de ortağına satar.
+    if (pacts && wantedTotal > 0) {
+      const reserve = new Float64Array(n);
+      for (const nation of nations) {
+        const record = nation.economy.resources[id];
+        const surplus = (record.produced ?? 0) - (record.need ?? 0);
+        reserve[nation.id] = surplus > 0 ? Math.max(0, surplus - Math.max(0, record.offered)) * TRADE_PACT.RESERVE : 0;
+      }
+      const asked = new Float64Array(n);
+      const plan = [];
+      for (const importer of nations) {
+        const i = importer.id;
+        if (!(wants[i] > 1e-9)) continue;
+        let reach = 0;
+        const options = [];
+        for (const exporter of nations) {
+          const e = exporter.id;
+          if (e === i || !(reserve[e] > 1e-9) || !pacts.has(i * n + e)) continue;
+          if (world.relations?.[i]?.[e]?.state === 'war') continue;
+          if (embargoed(world, i, e)) continue;
+          const route = routeOf(i, e);
+          if (route.route <= 0) continue;
+          options.push({ e, route });
+          reach += reserve[e];
+        }
+        if (!(reach > 0)) continue;
+        for (const option of options) {
+          const share = wants[i] * reserve[option.e] / reach;
+          asked[option.e] += share;
+          plan.push({ i, e: option.e, share, route: option.route });
+        }
+      }
+      for (const step of plan) {
+        const fill = Math.min(1, reserve[step.e] / asked[step.e]);
+        const amount = step.share * fill * step.route.route;
+        addFlow(step.i, step.e, amount);
+        wants[step.i] = Math.max(0, wants[step.i] - amount);
+        if (step.route.sea) {
+          const key = step.i < step.e ? step.i * n + step.e : step.e * n + step.i;
+          const row = seaFlows.get(key) ?? { value: 0, lost: 0 };
+          const price = market.prices[id];
+          row.value += amount * price;
+          row.lost += step.share * fill * step.route.base * (1 - step.route.lane) * price;
+          seaFlows.set(key, row);
         }
       }
     }

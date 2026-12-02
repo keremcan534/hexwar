@@ -15,6 +15,7 @@ import { lawOption } from '../laws.js';
 import { mod } from '../modifiers.js';
 import { eraProgress } from '../calendar.js';
 import { stanceOfTreaty } from '../policyDefs.js';
+import { SUBSIDY } from '../dipDefs.js';
 
 /**
  * Ulusun kara alayı ve gemi sayısı (gemiler filodadır, haritada değil).
@@ -49,13 +50,16 @@ export function unitSupply(nation, kind, turn, war = false) {
 }
 
 /**
+ * Sübvansiyon (TASARIM §21, accords.js) aynı yoldan akar: ödeyenin listesindeki
+ * SUBSIDY kaydı çıktısının payını alanın fonuna yazdırır.
+ *
  * Barış şartı ödemesi: ödeyenin ÇIKTISININ payı, faturalara girer (tavana
  * tabi). Eskiden fondan ödeniyordu ve fon tabanını yok sayıyordu: tazminat
  * ödeyen ülkenin fonu beş yıl eksiye gidip ithalatı kesiyor, ulus-haftaların
  * %5'i tabanda kalıyordu (ölçüldü, 160×96 × 45 yıl). Alan ülkenin fonuna
  * turn.payTreaties yazar.
  */
-export const TREATY_SHARE = { REPARATIONS: 0.1, VASSALIZE: 0.075 };
+export const TREATY_SHARE = { REPARATIONS: 0.1, VASSALIZE: 0.075, SUBSIDY: SUBSIDY.SHARE };
 
 /** Faturaların çıktıdan alabileceği en büyük pay (kararla artar). */
 export function billCap(nation) {

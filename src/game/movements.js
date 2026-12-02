@@ -56,6 +56,8 @@ import { POPULATION_SCALE } from './populationScale.js';
 import { setProvinceOwner } from './provinces.js';
 import { deport, deportBlockers } from './culturePolicy.js';
 import { money } from './money.js';
+import { dropTiesTo, minorityPledge, propagandaOn } from './relations.js';
+import { MINORITY, PROPAGANDA } from './dipDefs.js';
 
 export const MOVEMENT = {
   /** Bu huzursuzlugun altinda hareket soner, ustunde buyur. */
@@ -570,6 +572,12 @@ export function runMovements(game) {
         : -(MOVEMENT.CALM - pressure) * MOVEMENT.FADE;
       // Ayaklanmadan sonra hareket bir sure toparlanir: yenilgi hafizasi.
       if ((state.calmUntil ?? 0) > turn) delta = Math.min(delta, 0);
+      // Dış el (TASARIM §21): soydaş propagandası büyümeyi hızlandırır, azınlık
+      // antlaşması yavaşlatır. İkisi de yoksa çarpan yok (bayt bayt eskisi).
+      if (delta > 0) {
+        if (propagandaOn(world, nation.id, cultureId) >= 0) delta *= PROPAGANDA.GROWTH;
+        if (minorityPledge(world, nation.id, cultureId, turn)) delta *= MINORITY.DAMPEN;
+      }
       if (martial) {
         // Sıkıyönetim YAVAŞLATIR, dondurmaz. Min(delta, 0) her hareketi 100'ün
         // altında tutuyordu: 24 koşuda tek ayaklanma, vergi bedeli %0.2.
@@ -780,6 +788,7 @@ export function awaken(game, rebel, provinces, { path = 'war' } = {}) {
   rebel.infamy = 0;
   rebel.mobilization = null;
   rebel.treaties = [];
+  dropTiesTo(world, rebel.id);
   rebel.accepted = [rebel.rebelCulture ?? rebel.culture];
   rebel.homeRule = [];
   rebel.capital = seat.center;

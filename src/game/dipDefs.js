@@ -27,10 +27,32 @@ export const DIP_AI = {
   proposals: true,  // YZ → oyuncu bekleyen teklifler (ittifak, pakt, garanti isteği)
   passage: true,    // aynı cephedekilere geçiş + withdrawTrespassers / ikmal / runPassages düzeltmesi
   leaders: true,    // liderin kişiliği YZ eşiklerini oynatır (leaderDefs.leverOf); kapalıyken lider yalnız yüz ve sestir
+  // Yeni seçenekler (TASARIM §21). Kol YZ'nin kullanmasını açar; oyuncunun
+  // elle yaptığı her zaman işler. Hepsi kapalıyken dünya §21'den öncekidir.
+  trade: true,      // YZ ticaret antlaşması imzalar ve oyuncuya önerir
+  subsidy: true,    // büyük güç tehdit altındaki dostunu besler
+  arms: true,       // deposu taşan YZ savaştaki dostuna silah verir/satar
+  access: true,     // YZ oyuncunun geçiş isteğini hükmüyle tartar (YZ istemez)
+  mediation: true,  // savaşta olmayan büyük güç donmuş savaşlara aracı olur
+  funding: true,    // ideolojik YZ komşusundaki kardeş partiyi besler
+  submission: true, // YZ bazı savaşların yerine "vassalım ol" der
+  neutrality: true, // küçük devlet tarafsızlık ilan eder; saldıran YZ tarafsızı az seçer
+  minority: true,   // azınlık antlaşması: zayıf soydaş önerir, ev sahibi tartar
+  exchange: true,   // karşılıklı azınlık çiftleri barışta mübadele eder
+  purchase: true,   // zengin YZ fakir komşusundan iddia ettiği ili satın alır
+  propaganda: true, // milliyetçi soydaş devlet komşudaki halkını kışkırtır
 };
 
 /** Kol adları (tezgâh ve denetim listesi için). */
 export const DIP_ARM_IDS = Object.keys(DIP_AI);
+
+/**
+ * §21'den ÖNCEKİ kollar: `DIP_ARMS=base` sınır ölçüsünün tabanıdır (yeni
+ * seçeneklerin hepsi kapalı, eskilerin hepsi açık).
+ */
+export const DIP_ARM_BASE = [
+  'alliances', 'relations', 'guarantees', 'pacts', 'demands', 'vassals', 'envoys', 'proposals', 'passage', 'leaders',
+];
 
 /**
  * SAVAŞ KAPISI. Değerler ai.js'in bugünkü sabitleridir (taşındılar, değişmediler).
@@ -118,6 +140,26 @@ export const DEEDS = {
   crisis_for: { d: 10, label: 'Stood with us in a crisis' },
   mediated: { d: 15, label: 'Mediated our crisis' },
   persecuted_kin: { d: -40, label: 'Expelled or suppressed a people we stood for' },
+  // Yeni seçenekler (TASARIM §21). Haftalık birikenler (sübvansiyon, silah)
+  // elçi gibi doğrudan büyür (accords.tendGifts); budama eşiğinin altında kalmaz.
+  trade_pact: { d: 10, label: 'Trade treaty with us' },
+  ended_trade: { d: -10, label: 'Ended our trade treaty' },
+  subsidised_us: { d: 0.5, label: 'Subsidises us' },
+  armed_us: { d: 0.5, label: 'Lends us arms' },
+  sold_us_arms: { d: 0.2, label: 'Sells us arms' },
+  armed_enemy: { d: -0.3, label: 'Arms our enemy' },
+  cut_aid: { d: -10, label: 'Cut off their aid' },
+  access_given: { d: 5, label: 'Military access' },
+  access_revoked: { d: -10, label: 'Revoked our military access' },
+  mediated_war: { d: 15, label: 'Brokered our peace' },
+  meddled: { d: -40, label: 'Meddled in our politics' },
+  demanded_submission: { d: -30, label: 'Demanded our submission' },
+  violated_neutrality: { d: -20, label: 'Violated a neutral state' },
+  minority_pact: { d: 15, label: 'Minority treaty' },
+  broke_pledge: { d: -40, label: 'Broke the minority treaty' },
+  exchanged: { d: 10, label: 'Exchanged populations with us' },
+  sold_land: { d: -5, label: 'Bought our land' },
+  stirred_kin: { d: -40, label: 'Stirs up our minorities' },
 };
 
 /** Toprak kaybı kaydı province başına −10, tek barışta en çok 4 province (−40). */
@@ -312,3 +354,216 @@ export const AUTONOMY = {
 
 /** RAKİP İLANI (DIP-05): 25 SG, iki yıl kilit, refreshRivals'ın güç tabanı. */
 export const RIVAL = { COST: 25, LOCK: 104, MIN_RATIO: 0.6 };
+
+// ------------------------------------------- YENİ SEÇENEKLER (TASARIM §21) ---
+//
+// Her biri `nation.treaties` içinde bir kayıttır (NAP gibi `until` taşır,
+// kayda kendiliğinden girer). Sayılar ölçümle ayarlanır; okuyucusu ölçümde
+// ölü çıkan kol silinir (ilke 5).
+
+/** YZ'nin §21 çeyreklik adımı (ittifak 0, dış siyaset 7): ayrı hafta, tur dilimi şişmesin. */
+export const STATECRAFT_OFFSET = 10;
+
+/**
+ * TİCARET ANTLAŞMASI — en çok kayrılan ulus. Ortağın teklifi alıcı sırasında
+ * PREFERENCE katıyla tartılır ve ticaret yasasının ihracat payı ortağa
+ * uygulanmaz (econ/trade.js antlaşma geçişi): korumacı ülke de fazlasının
+ * tamamını ortağına satar. GAIN_SCALE: ortakla takasın değeri haftalık
+ * çıktının %5'iyse hüküm +1.
+ */
+export const TRADE_PACT = {
+  COST: 10,
+  WEEKS: 260,
+  RENEW_WINDOW: 26,
+  MAX: 3,
+  AI_MAX: 1,
+  PREFERENCE: 1.5,
+  /**
+   * Yasa payının üstündeki fazlanın ortağa açılan payı (antlaşma geçişi). 1'de
+   * ve YZ ulus başına iki antlaşmayla dünyanın neredeyse her ulusu bağlıydı ve
+   * savaş payı %21.3 → %14.3 düştü (78×62, 3 tohum × 30 yıl; placebo bandı
+   * %18.1-23.1): ticaret dünyanın ekonomisini topluca kaydırıyordu.
+   */
+  RESERVE: 0.5,
+  VERDICT: 1,
+  GAIN_SCALE: 0.05,
+  GAIN_CAP: 2,
+  /** YZ yalnız gerçek tamamlayıcılıkta imzalar: kendi gözünden kazanç parçaları ≥ bu. */
+  AI_GAIN: 1.5,
+  AI_MIN_POWER: 60,
+};
+
+/**
+ * SÜBVANSİYON — çıktımızın SHARE'i fatura satırı olarak onların kalkınma
+ * fonuna (econ/bills.js TREATY_SHARE, turn.payTreaties: tazminatın yolu).
+ * Yalnız RATIO kat büyük çıktı besler. Alan haftada RATE, CAP'e kadar.
+ */
+export const SUBSIDY = {
+  COST: 5,
+  SHARE: 0.03,
+  MAX: 2,
+  AI_MAX: 1,
+  RATIO: 1.5,
+  RATE: 0.5,
+  CAP: 30,
+  AI_GREAT_POWERS: 8,
+  AI_MIN_POWER: 60,
+  /** YZ savaş bittikten bu kadar hafta sonra keser. */
+  AI_CALM_WEEKS: 13,
+};
+
+/**
+ * SİLAH YARDIMI — deponun kendi ordumuzun hedefini aşan kısmının FLOW'u her
+ * hafta alıcının deposuna akar. Satış: IC değerinin PRICE'ı alıcının fonundan
+ * (ithalat gibi); ödünç bedava, ilişkiyle ödenir. Alıcının deposu kendi
+ * hedefinin FULL katındaysa akış durur (dolu depoya silah yığılmaz).
+ */
+export const ARMS_AID = {
+  MAX: 2,
+  AI_MAX: 1,
+  FLOW: 0.25,
+  PRICE: 0.75,
+  FULL: 1.5,
+  RATE: 0.5,
+  CAP: 40,
+  SALE_RATE: 0.2,
+  SALE_CAP: 20,
+  ENEMY_RATE: 0.3,
+  ENEMY_CAP: 30,
+  /** YZ: deposu hedefinin bu katını aşınca verir. */
+  AI_SURPLUS: 1.5,
+  /** YZ yalnız yakın dosta satar (barış yapıcı kolların toplamı savaş payını düşürüyordu, §21 ölçüm). */
+  AI_MIN_REGARD: 25,
+  AI_CALM_WEEKS: 13,
+};
+
+/** ASKERÎ GEÇİŞ — savaşsız geçiş kaydı (nationBirth.hasPassage); bitince 13 hafta ve eve dönüş. */
+export const ACCESS = { COST: 15, WEEKS: 260, VERDICT: 1, GRACE: 13, SOVEREIGNTY: -0.5 };
+
+/**
+ * ARABULUCULUK — iki taraf beyaz barışı (peace.offerMeetsExpectation)
+ * aracının ağırlığıyla (TOLERANCE + bakış ÷ REGARD_DIV puan) tartar.
+ */
+export const MEDIATION = {
+  COST: 25,
+  TOLERANCE: 15,
+  REGARD_DIV: 5,
+  PRESTIGE: 5,
+  COOLDOWN: 26,
+  AI_GREAT_POWERS: 8,
+  AI_MIN_POWER: 60,
+  /**
+   * YZ yalnız kimsenin bir şey tutmadığı donmuş savaşa aracı olur: bir yılı aşmış, skoru
+   * ±3 içinde. Beyaz barış o savaşın sınırını zaten değiştirmezdi. ±8-10'da aracı öndekinin
+   * tuttuğu toprağı siliyordu ve savaş payı 6 tohumda ~3 puan düşüyordu; 104 hafta/±5'te
+   * 78×62 dünyada 20 yılda hiç arabuluculuk yoktu (kol ölüydü). TASARIM §21 ölçüm.
+   */
+  AI_MIN_WEEKS: 52,
+  AI_MAX_SCORE: 3,
+};
+
+/**
+ * MUHALEFETE DESTEK — gizli. PULL ham destek (rotanın köşesi 24'ün yarısı),
+ * haftada UPKEEP SG; çeyrekte EXPOSE ifşa zarı (oyunun zarı değil).
+ */
+export const FUNDING = {
+  UPKEEP: 0.25,
+  PULL: 12,
+  EXPOSE: 0.1,
+  INFAMY: 2,
+  LOCK: 104,
+  MAX: 1,
+  AI_MIN_POWER: 100,
+  AI_MIN_SUPPORT: 15,
+};
+
+/**
+ * BOYUN EĞME TALEBİ — toprak talebinin vassallık hâli. RATIO: destekleriyle
+ * birlikte en az bu kat zayıf hedef. SOVEREIGNTY: hükümde egemenliğin ağırlığı.
+ */
+export const SUBMISSION = {
+  COST: 40,
+  INFAMY: 4,
+  RATIO: 3,
+  /** YZ daha temkinlidir: 4 kat üstünlük ister (oyuncunun kapısı 3). */
+  AI_RATIO: 4,
+  SOVEREIGNTY: -1.5,
+  PRESTIGE: 5,
+  WINDOW: 4,
+  CB_WEEKS: 52,
+};
+
+/**
+ * TARAFSIZLIK — ittifak ve saldırı savaşı yok. Tarafsıza saldıran
+ * VIOLATION şöhreti öder (pakt ihlali kadar); tarafsızın ihracatı çekici.
+ * AI_TARGET: saldıran YZ tarafsız hedefin puanını bu katla sayar.
+ */
+export const NEUTRALITY = {
+  COST: 10,
+  VIOLATION: 8,
+  // 0.1 ölçüde orta boy ihracatçının gelirini +%4.4 oynatıyordu (eşik %5): hissedilmiyordu.
+  EXPORT: 0.2,
+  RALLY: 0.15,
+  LEAVE_PRESTIGE: 5,
+  LOCK: 104,
+  AI_TARGET: 0.6,
+  /** YZ: gücü dünya ortancasının bu katının altındaki müttefiksiz devlet ilan eder. */
+  AI_SMALL: 0.6,
+};
+
+/**
+ * AZINLIK ANTLAŞMASI — ev sahibi o halka sert araç kullanmaz, soydaş davasını
+ * açmaz (kıvılcım × SPARK), hareketin büyümesi × DAMPEN; on yıl.
+ */
+export const MINORITY = {
+  COST: 15,
+  WEEKS: 520,
+  SPARK: 0.5,
+  DAMPEN: 0.75,
+  MAX: 3,
+  VERDICT: 1,
+  CB_WEEKS: 52,
+  /** YZ: hareketi en az bu ilerlemedeki halk için önerilir (Agitation). */
+  AI_PROGRESS: 25,
+};
+
+/** NÜFUS MÜBADELESİ — krizin çözümüyle aynı kod (crises.exchangePeoples). */
+export const EXCHANGE = {
+  COST: 30,
+  LOSS: 0.03,
+  STABILITY: 0.05,
+  WEEKS: 52,
+  VERDICT: 1,
+  /** İki halkın da ülkede en az bu payı olmalı (yoksa mübadele boştur). */
+  MIN_SHARE: 0.01,
+  AI_PROGRESS: 25,
+};
+
+/**
+ * TOPRAK SATIN ALMA — fiyat = ilin WEEKS haftalık çıktısı × (1 + 4 × realm
+ * payı); alıcının fonundan (tek seferlik alım kapısı). Satıcının kendi halkının
+ * çoğunluk olduğu il satılık değildir. İlhak şöhretinin INFAMY_SHARE'i.
+ * Satıcının hükmü BASE'den başlar: ancak yoksulluk ve dostluk satar.
+ */
+export const PURCHASE = {
+  WEEKS: 104,
+  BASE: -0.5,
+  INFAMY_SHARE: 0.25,
+  PRESTIGE: 2,
+  SHOWN: 2,
+  COOLDOWN: 52,
+  /** YZ: fonu haftalık çıktının bu katını aşan alıcı. */
+  AI_RICH: 20,
+};
+
+/** SOYDAŞ PROPAGANDASI — gizli; hareket × GROWTH, kıvılcıma SPARK puan. */
+export const PROPAGANDA = {
+  UPKEEP: 0.25,
+  GROWTH: 1.5,
+  SPARK: 10,
+  INFAMY: 0.5,
+  EXPOSE: 0.1,
+  LOCK: 104,
+  MAX: 1,
+  AI_MIN_POWER: 80,
+};

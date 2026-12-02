@@ -14,6 +14,7 @@ import { runReinforcements } from './reinforcement.js';
 import { runDelegatedAI, runNationAI } from './ai.js';
 import { runDiplomacyAI } from './alliances.js';
 import { runForeignPolicy } from './pacts.js';
+import { runStatecraft } from './statecraft.js';
 import { hasPassage } from './nationBirth.js';
 import { DIP_AI } from './dipDefs.js';
 import {
@@ -583,6 +584,9 @@ export class TurnManager {
     // YZ sözleri (pacts.js). Çağrılar yukarıda kuyruktan çıktı; burada
     // cevaplanmamış olanlar zaman aşımına uğrar.
     runForeignPolicy(this.game);
+    // Yeni seçenekler (TASARIM §21): ticaret, sübvansiyon, silah, geçiş, gizli
+    // işler, arabuluculuk; düşen antlaşmalar ve haftalık akışlar, çeyrekte YZ.
+    runStatecraft(this.game);
     yield* pause('ai');
 
     this.turn++;

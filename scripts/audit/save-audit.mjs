@@ -18,7 +18,7 @@ import { passivePlayer } from './harness.mjs';
 import { EVENT_CARDS, resolveCard } from '../../src/game/eventCards.js';
 import { atWar, declareWar, hostile, warBlockers } from '../../src/game/diplomacy.js';
 import { formAlliance } from '../../src/game/alliances.js';
-import { postEnvoy, pushProposal } from '../../src/game/relations.js';
+import { postEnvoy, pushPending, pushProposal } from '../../src/game/relations.js';
 import { denounceNap, issueDemand, signNap } from '../../src/game/pacts.js';
 
 const SEED = 'save-audit';
@@ -120,7 +120,9 @@ function diploSnapshot(game) {
   return JSON.stringify({
     diplo: world.diplo,
     nations: world.nations.map((n) => [n.id, n.regard ?? {}, n.envoys ?? [], (n.treaties ?? [])
-      .map((t) => JSON.stringify(t)).sort(), n.rivalChosen ?? null, n.rivalLockUntil ?? 0]),
+      .map((t) => JSON.stringify(t)).sort(), n.rivalChosen ?? null, n.rivalLockUntil ?? 0,
+      // §21: antlaşmalı geçiş ve tarafsızlık (öteki §21 kayıtları treaties içinde).
+      n.passage ?? null, n.neutrality ?? null]),
     offers: game.peaceOffers ?? [],
   });
 }
@@ -390,7 +392,7 @@ sub('4. Canli <-> yuklenen durum: kayda hic girmeyen alanlar');
 }
 
 // 5) DİPLOMASİ: aktif sözler ve masa kayıtlarıyla kaydet → yükle → 104 hafta.
-sub('5. Diplomasi: acik cagri, teklif, talep, elci, paktlar, garanti, gerekce, vassal, baris teklifi');
+sub('5. Diplomasi: acik cagri, teklif, talep, elci, paktlar, garanti, gerekce, vassal, baris teklifi, §21 kayitlari');
 {
   const game = headless(DIP_SEED);
   const after = passivePlayer(game);
@@ -464,6 +466,43 @@ sub('5. Diplomasi: acik cagri, teklif, talep, elci, paktlar, garanti, gerekce, v
   }
   if (foe != null && atWar(world, foe, P)) {
     staged.peaceOffer = Boolean(game.receivePeaceOffer(foe, P, { demands: [], concessions: [], terms: [] }));
+  }
+  // §21 seçenekleri (TASARIM §21): her kayıt türü ve masa kaydı birer kez.
+  {
+    const ids = world.nations.filter((n) => free(n)).map((n) => n.id).filter((id) => ![ally, proposer, foe].includes(id));
+    const [t1, s1, a1, x1, f1, m1, n1, b1] = ids;
+    const pair = (a, b, extra) => {
+      (world.nations[a].treaties ??= []).push({ partner: b, since: T(), ...extra(a, b, 'a') });
+      (world.nations[b].treaties ??= []).push({ partner: a, since: T(), ...extra(b, a, 'b') });
+    };
+    if (t1 != null) pair(P, t1, () => ({ type: 'TRADE', until: T() + 30 }));
+    if (s1 != null) (player.treaties ??= []).push({ type: 'SUBSIDY', partner: s1, since: T(), lastThreat: T() });
+    if (a1 != null) (player.treaties ??= []).push({ type: 'ARMS', partner: a1, since: T(), mode: 'lend', last: 0, lastThreat: T() });
+    if (x1 != null) { world.nations[x1].passage ??= {}; world.nations[x1].passage[P] = { from: -1, until: T() + 20, treaty: true, since: T() }; }
+    if (f1 != null) {
+      (player.treaties ??= []).push({ type: 'FUNDING', partner: f1, party: 'liberal', since: T() });
+      player.treaties.push({ type: 'LOCK', partner: f1, op: 'PROPAGANDA', until: T() + 40 });
+    }
+    if (m1 != null) {
+      const c = world.nations[m1].culture;
+      (player.treaties ??= []).push({ type: 'MINORITY', partner: m1, culture: c, role: 'host', since: T(), until: T() + 60 });
+      (world.nations[m1].treaties ??= []).push({ type: 'MINORITY', partner: P, culture: c, role: 'kin', since: T(), until: T() + 60 });
+    }
+    if (n1 != null) world.nations[n1].neutrality = { since: T(), lockUntil: null };
+    if (b1 != null) (player.treaties ??= []).push({ type: 'BOUGHT', partner: b1, until: T() + 30 });
+    if (s1 != null) player.treaties.push({ type: 'PROPAGANDA', partner: s1, culture: player.culture, since: T() });
+    const sellable = world.provinces.find((p) => p.owner === P && p.econ && p.center && p.id !== player.capital?.provinceId);
+    const from = ids.slice(8);
+    if (from.length >= 5 && sellable) {
+      pushProposal(world, { treaty: 'TRADE', from: from[0], to: P }, T());
+      pushProposal(world, { treaty: 'MINORITY', from: from[1], to: P, culture: world.nations[from[1]].culture }, T());
+      pushProposal(world, { treaty: 'PURCHASE', from: from[2], to: P, province: sellable.id, price: 50 }, T());
+      if (foe != null && atWar(world, foe, P)) pushProposal(world, { treaty: 'MEDIATION', from: from[3], to: P, enemy: foe }, T());
+      pushPending(world, { kind: 'submission', from: from[4], to: P, turn: T(), expires: T() + 4, answer: null });
+      if (from[5] != null) pushProposal(world, { treaty: 'ARMS', from: from[5], to: P }, T());
+      if (from[6] != null) pushProposal(world, { treaty: 'EXCHANGE', from: from[6], to: P }, T());
+    }
+    staged.statecraft = [t1, s1, a1, x1, f1, m1, n1, b1].filter((id) => id != null).length;
   }
   staged.pending = (world.diplo?.pending ?? []).map((r) => `${r.kind}${r.treaty ? `:${r.treaty}` : ''}`);
   console.log(`  kurulum: ${JSON.stringify(staged)}`);

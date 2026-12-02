@@ -24,8 +24,8 @@ import { embargoBlockers, embargoed, EMBARGO_POWER } from './econ/trade.js';
 import { unionBlockers, unionCandidates, UNION_POWER } from './unification.js';
 import { calendarYear } from './calendar.js';
 import {
-  autonomyOf, cbOf, envoyBlockers, envoyStanding, guaranteeOf, guaranteesGiven, guarantorsOf, napOf, napsOf,
-  pendingFor, regardOf, relationsBreakdown,
+  autonomyOf, cbOf, deskHandlerOf, envoyBlockers, envoyStanding, guaranteeOf, guaranteesGiven, guarantorsOf, napOf,
+  napsOf, pendingFor, regardOf, relationsBreakdown,
 } from './relations.js';
 import {
   demandBlockers, demandCandidates, demandVerdict, guaranteeBlockers, napBlockers, napVerdict, pendingCallAgainst,
@@ -34,6 +34,8 @@ import {
 import {
   ALLIANCE_RULES, AUTONOMY, DEMAND, ENVOY, GUARANTEE, NAP, READ, RIVAL,
 } from './dipDefs.js';
+import { statecraftCommitments, statecraftView } from './statecraft.js';
+import { covertOpsOf } from './relations.js';
 
 /** İttifak teklifini YZ'nin kabul ettiği eşik: oyuncu ve YZ-YZ aynı (DIP-08). */
 export const ALLY_APPEAL = ALLIANCE_RULES.APPEAL;
@@ -137,6 +139,9 @@ function requestView(world, me, rec, turn) {
   const base = {
     id: rec.id, kind: rec.kind, topic, flag: from?.id ?? null, weeksLeft, leader: from?.leader ?? null,
   };
+  // §21 kayıtları kendi işleyicisinin görünümünü getirir (konu, başlık, seçenekler).
+  const handler = deskHandlerOf(rec);
+  if (handler?.view) return { ...base, ...handler.view(world, me, rec, turn) };
   if (rec.kind === 'call') {
     const aggressor = world.nations[rec.aggressor];
     const startsIn = Math.max(0, (rec.warAt ?? turn) - turn);
@@ -274,7 +279,12 @@ function commitmentsOf(world, me, turn) {
     id, name: world.nations[id]?.name ?? '?', standing: envoyStanding(world, id, me.id, turn), cap: ENVOY.CAP,
   }));
   const overlord = overlordOf(world, me.id, turn);
-  return { allies, vassals, guaranteesGiven: guaranteesGivenRows, guaranteesHeld, pacts, cbs, envoys, overlord: overlord >= 0 ? { id: overlord, name: world.nations[overlord]?.name } : null };
+  return {
+    allies, vassals, guaranteesGiven: guaranteesGivenRows, guaranteesHeld, pacts, cbs, envoys,
+    overlord: overlord >= 0 ? { id: overlord, name: world.nations[overlord]?.name } : null,
+    // §21: ticaret, sübvansiyon, silah, geçiş, azınlık, gizli iş, tarafsızlık.
+    statecraft: statecraftCommitments(world, me, turn),
+  };
 }
 
 function rivalInfoOf(world, me, turn) {
@@ -360,7 +370,7 @@ export function diplomacyView(world, me, turn = world.turn ?? 0) {
     || b.ratio - a.ratio || a.id - b.id);
   const count = (standing) => rows.filter((row) => row.standing === standing).length;
   const requests = pendingFor(world, me.id)
-    .filter((rec) => !(rec.kind === 'demand' && rec.answer))
+    .filter((rec) => !((rec.kind === 'demand' || rec.kind === 'submission') && rec.answer))
     .sort((a, b) => a.expires - b.expires || a.id - b.id)
     .map((rec) => requestView(world, me, rec, turn));
   const commitments = commitmentsOf(world, me, turn);
@@ -382,7 +392,7 @@ export function diplomacyView(world, me, turn = world.turn ?? 0) {
     upkeep,
     upkeepParts: {
       envoys: (me.envoys ?? []).length, guarantees: guaranteesGiven(me).length,
-      pacts: napsOf(me, turn).length,
+      pacts: napsOf(me, turn).length, covert: covertOpsOf(me).length,
     },
     power: me.power ?? 0,
     requests,
@@ -477,5 +487,6 @@ export function dossierView(world, me, target, turn = world.turn ?? 0) {
       independenceAt: AUTONOMY.PLAYER_INDEPENDENCE,
     },
     war: warAction(world, me, target, turn),
+    statecraft: statecraftView(world, me, target, turn),
   };
 }

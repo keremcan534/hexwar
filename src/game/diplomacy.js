@@ -8,9 +8,10 @@ import { noteCasualties } from './politics.js';
 import { controllerOf } from './control.js';
 import { TIER, announce, remember } from './chronicle.js';
 import {
-  cbOf, deed, guaranteeOf, markFaithless, napOf, noteDiplomacy, removePair,
+  cbOf, deed, guaranteeOf, isNeutral, markFaithless, napOf, noteDiplomacy, removePair,
 } from './relations.js';
-import { FAITHLESS, NAP } from './dipDefs.js';
+import { FAITHLESS, NAP, NEUTRALITY } from './dipDefs.js';
+import { addTimedModifier } from './modifiers.js';
 
 export const WAR = 'war';
 export const PEACE = 'peace';
@@ -269,6 +270,8 @@ export function warBlockers(world, a, b, turn = world.turn ?? 0, reason = null, 
   if (pact && reason !== 'alliance' && options.allowBreach !== true) {
     out.push(`Non-aggression pact with ${nb.name}: ${Math.max(0, (pact.until ?? turn) - turn)} more weeks`);
   }
+  // Tarafsız devlet saldırı savaşı açmaz (TASARIM §21); bağımsızlık ve çağrı hariç.
+  if (isNeutral(na) && reason !== 'alliance' && reason !== 'independence') out.push('We are neutral: renounce neutrality first');
   if (guaranteeOf(na, b)) out.push('We guarantee their independence: revoke the guarantee first');
   if (guaranteeOf(nb, a)) out.push(`${nb.name} guarantees our independence`);
   const cost = warDeclarationCost(world, a, b, reason);
@@ -314,6 +317,7 @@ export function declareWar(game, a, b, options = {}) {
   // saldırmayı hiç kapsamadı); kapıdan geçen başka her ilan onaylı bir
   // ihlaldir ve faturası burada kesilir (şartname §7.4).
   breakPactOnDeclaration(game, a, b, reason);
+  violateNeutrality(game, a, b, reason);
 
   if (cost > 0) world.nations[a].power -= cost;
   // Kaçıncı savaş: ateşkes uzunluğu buna bakar, o yüzden barış kaydından
@@ -443,6 +447,38 @@ function breakPactOnDeclaration(game, a, b, reason) {
       kind: 'DIPLOMACY', tier: TIER.MAJOR, key: `nap:${a}`,
       title: `${na.name} broke its pact with us`,
       detail: 'The non-aggression pact is void; the world has seen what their word is worth.',
+    });
+  }
+}
+
+/**
+ * TARAFSIZA SALDIRI (TASARIM §21): saldıran pakt ihlali kadar şöhret öder,
+ * tarafsızın komşuları ve garantörleri hatırlar, kurbanın iradesi bir yıl
+ * toplanır. Tarafsız yoksa hiçbir şey olmaz. Çağrı, koalisyon ve isyan değil.
+ */
+function violateNeutrality(game, a, b, reason) {
+  const world = game.world;
+  const nb = world.nations[b];
+  if (!isNeutral(nb) || reason === 'alliance' || reason === 'coalition' || reason === 'independence') return;
+  const na = world.nations[a];
+  const turn = game.turns.turn;
+  na.infamy = Math.max(0, (na.infamy ?? 0) + NEUTRALITY.VIOLATION);
+  for (const other of world.nations) {
+    if (!other.alive || other.id === a || other.id === b) continue;
+    if (world.contacts?.[b]?.[other.id] || guaranteeOf(other, b)) deed(world, other.id, a, 'violated_neutrality', turn);
+  }
+  addTimedModifier(nb, 'neutral-rally', 'Our neutrality violated', 52, { warSupport: NEUTRALITY.RALLY }, turn);
+  noteDiplomacy(game, {
+    tier: 2, title: `${na.name} violates the neutrality of ${nb.name}`,
+    detail: `+${NEUTRALITY.VIOLATION} infamy; every neighbour of ${nb.name} takes note.`,
+    actors: [a, b], key: `neutral:${a}:${b}`,
+  });
+  const player = game.turns.playerNation;
+  if (a === player) {
+    announce(game, na, {
+      kind: 'DIPLOMACY', tier: TIER.MAJOR, key: `neutral:${b}`,
+      title: `We violate ${nb.name}'s neutrality`,
+      detail: `+${NEUTRALITY.VIOLATION} infamy; their neighbours and guarantors remember it (−20), and their people rally.`,
     });
   }
 }

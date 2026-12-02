@@ -163,6 +163,34 @@ export function autoLineWeights(world, nation, reserve = {}) {
 }
 
 /**
+ * Deponun DOLU sayıldığı düzey (autoLineWeights'in hattı durdurduğu eşik;
+ * seferberlik yedeği hariç). Silah yardımı (accords.js, TASARIM §21) yalnız
+ * bunun üstünü verir ve alıcının dolu deposuna yığmaz. Saf okuma.
+ */
+export function equipmentTargets(world, nation) {
+  let regiments = 0;
+  let guns = 0;
+  let armour = 0;
+  let air = 0;
+  for (const unit of world.units) {
+    if (unit.nationId !== nation.id) continue;
+    regiments += unit.regiments?.length ?? 0;
+    for (const regiment of unit.regiments ?? []) {
+      if (regiment.typeId === 'ARTILLERY') guns++;
+      else if (regiment.typeId === 'ARMOR') armour++;
+      else if (regiment.typeId === 'AIRCRAFT') air++;
+    }
+  }
+  return {
+    rifles: regiments * 10 + 80,
+    guns: guns * 3 + 6,
+    ships: (nation.navy?.ships?.length ?? 0) * 10 + 30,
+    tanks: armour * 8 + UNIT_EQUIPMENT.ARMOR.tanks,
+    aircraft: air * 8 + UNIT_EQUIPMENT.AIRCRAFT.aircraft,
+  };
+}
+
+/**
  * Tüketim malı İHTİYACI: nüfusla ve ÇAĞLA büyür (1900'de 1, 1945'te 2.7).
  * Arz halkın payıdır (doyurma kolu × ihtiyaç; econ/output.js çıktısından).
  * Sanayileşmeyen ülkenin çıktısı ihtiyacın büyümesine yetişmez.

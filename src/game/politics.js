@@ -25,7 +25,7 @@ import { consumerStability } from './econ/industry.js';
 import { START_EDUCATION, START_GOVERNMENT } from './era.js';
 import { worldPartyTargets, worldWarTension } from './worldEvents.js';
 import { IC_SCALE } from './econ/defs.js';
-import { diplomaticUpkeep } from './relations.js';
+import { diplomaticUpkeep, foreignFunding } from './relations.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -784,6 +784,10 @@ export function supportTargets(world, nation, { turn, kin, wave = {} }) {
   // Devletin rotası yakın partileri çeker (köşede +24/−8, merkezde 0).
   const course = nation.politics.course;
   if (course) for (const id of PARTY_IDS) raw[id] += COURSE.PULL * (4 * courseWeight(course, id) - 1);
+  // Dış para (TASARIM §21, intrigue.js): yabancı devletin beslediği parti. Kimse
+  // ödemiyorsa null: hesap bayt bayt eskisi.
+  const funded = foreignFunding(world, nation.id);
+  if (funded) for (const id of PARTY_IDS) if (funded[id]) raw[id] += funded[id];
   let sum = 0;
   for (const id of PARTY_IDS) {
     raw[id] = Math.max(2, raw[id]);

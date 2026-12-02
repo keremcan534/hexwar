@@ -22,7 +22,7 @@ import { atWar } from '../../src/game/diplomacy.js';
 import { fundFloor } from '../../src/game/econ/investment.js';
 import { ALL_TAB_AREAS, applyDefaultDelegation } from '../../src/game/delegation.js';
 import { EVENT_CARDS, resolveCard } from '../../src/game/eventCards.js';
-import { DIP_AI, DIP_ARM_IDS } from '../../src/game/dipDefs.js';
+import { DIP_AI, DIP_ARM_BASE, DIP_ARM_IDS } from '../../src/game/dipDefs.js';
 import { POLICY_AI, POLICY_ARM_IDS } from '../../src/game/policyDefs.js';
 import { PROGRAMME_AI, PROGRAMME_ARM_IDS } from '../../src/game/programmeDefs.js';
 import { LEADER_TEST, TRAITS } from '../../src/game/leaderDefs.js';
@@ -36,7 +36,10 @@ import { trespasses } from '../../src/game/withdrawal.js';
 {
   const arms = (process.env.DIP_ARMS ?? 'all').trim();
   if (arms && arms !== 'all') {
-    const on = new Set(arms === 'none' ? [] : arms.split(',').map((id) => id.trim()));
+    // `base`: §21'den önceki kollar (yeni seçenekler kapalı); `base,trade` tek yeni kol.
+    const list = arms === 'none' ? [] : arms.split(',').map((id) => id.trim())
+      .flatMap((id) => (id === 'base' ? DIP_ARM_BASE : [id]));
+    const on = new Set(list);
     for (const id of on) {
       if (!DIP_ARM_IDS.includes(id)) throw new Error(`DIP_ARMS: bilinmeyen kol "${id}" (${DIP_ARM_IDS.join(', ')})`);
     }

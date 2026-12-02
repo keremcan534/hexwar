@@ -693,9 +693,20 @@ Ayar geçmişi (CRISIS1 / CRISIS2, 2026-11-29):
   (7/39), kabul 26, uzlaşma 1, geri adım 3, sönen 2; çözümler: soydaşa devir 8, etnik sınır 9, nüfus
   mübadelesi 7, salıverme 3. Kriz yoluyla el değiştiren province 32 / 24, taşınan insan 0.3 M / 14.3 M
   (yolda %3). Ulus none ↔ açık: 62 ↔ 63, 60 ↔ 65 (toplam +6, bantta). Savaş + kriz payı farkı
-  **+4.5 puan** (+4.7 / +4.3): ±4 eşiğinin hemen üstünde, açık bulgu. Payın 1.3-3.0 puanı krizin
-  kendi devirleri (tasarımın amacı: barışçıl toprak değişimi), kalanı kriz savaşları ve zincirleri
-  (savaş sayısı 166 → 176, 193 → 237). İki tohum az: eşik kararı 6 tohumluk eşli ölçüyle verilmeli.
+  +4.5 puan (+4.7 / +4.3): iki tohumda ±4 eşiğinin hemen üstündeydi; altı tohumla kapandı (aşağıda).
+- **Altı tohum + kaos tabanı** (2026-12-02, CRISIS1-6 × 30 yıl, üç kol: açık, `none`, placebo =
+  `none` + `HX_PLACEBO=1`; `CRISIS_PLACEBO=1 npm run audit:crises -- 30 CRISIS1,…,CRISIS6`; ağaçta
+  §21 dış el de vardı). İki koşu (arada başka oturumların değişiklikleri girdi): savaş + kriz payı
+  farkı ortalaması **+2.04** puan (tohum başına −2.1…+5.9; placebo −4.0…+3.0) ve **+0.09** puan
+  (−6.6…+3.7; placebo −8.0…+4.2): ±4 içinde ve tohum gürültüsünün içinde; +4.5 iki tohumun
+  tesadüfüydü. Kriz 30 yılda 19/14/19/21/20/8 (ortalama 16.8; CRISIS6 sakin bir dünya, kıvılcım
+  ısısı 86'yı geçmedi), savaşa dönen %25.7. **Ulus farkı doğumdan gelir:** sonda +31 ulus (ilk koşu
+  +40), ama ölen ulus farkı −4 (126 ↔ 130): kriz yıkılmayı azaltmıyor; doğan ulus +27 (115 ↔ 88) ve
+  halkın kendi devletine geçen province %40 fazla (519 ↔ 372). Salıverme ve parçalanmanın yanında
+  kriz savaşını kaybeden ev sahibinin halkları yenilgi şokuyla kopuyor (§10): Kerem'in "salınma,
+  imparatorluğun parçalanması" isteğinin ta kendisi. Kabul bu yüzden ayrıldı: ±8 bandı silinme
+  bekçisidir ve ölen ulus farkına uygulanır, doğan fark ayrı yazılır; sıklık bandı tohum
+  ortalamasına uygulanır, bandın dışındaki tohum LOW bulgu olarak yazılır.
 - Seyrek kalanlar (60 kampanya yılında): imparatorluk krizi 0-1 (sarsılan, savaşta olmayan, iki
   hareketi Direniş'te imparatorluk ve ona kinli hazır bir büyük güç ister), kimliğin silinmesi 0-1,
   dağıtma ve başka kıtaya iskân 0 (YZ kapısı dar; oyuncu ev sahibi olarak seçebilir).
@@ -772,3 +783,201 @@ döndü. **Açık:** Muhafazakâr payı hâlâ +4-5 puan artıyor (placebo −1)
 kaldıraç `supportTargets`'taki istikrar terimi ya da Muhafazakâr bölümünün aktif istikrarıdır.
 `audit:mechanics` ağaçlı ve ağaçsız aynı: 17 kaldıraç, 15 çalışıyor, 0 ölü; iki gürültü-altı
 bulgu (invest %4.2, levee −%8.8) `PROGRAMME_ARMS=none`'da da birebir var.
+
+## 21. Yeni diplomasi seçenekleri (2026-11-29 öneri, 2026-12-02 uygulandı)
+
+Kerem: "daha fazla diplomasi seçenekleri eklemeliyiz, seçenekler çok az, daha fazla diplomatik
+content." Bugün barışta oyuncunun elinde elçi, ittifak, pakt, garanti, birleşme, vassal (bırak,
+ilhak, §18 duruşları), rakip, ambargo, toprak talebi ve savaş var; masada çağrı, teklif, talep ve
+kriz (§19). Eksik olan dönemin GÜNDELİK diplomasisidir: ticaret, para, silah, geçiş, arabuluculuk,
+gizli iş. Vassala yumuşak/nötr/sert muamele ve kültür kaynaşması §18'de zaten var (Protectorate,
+Development Partnership, Self-Government; Kaynaşma); yeni iş yalnız vassal duruşunu dosyadan
+erişilir yapmaktır.
+
+**Ortak kalıp.** Her seçenek `nation.treaties` içinde bir kayıttır (NAP gibi `until` taşır, kayda
+kendiliğinden girer, kayıt sürümü 28 kalır), karşı tarafın hükmü parça parça basılır ("They would
+sign: 1.4 ≥ 1 — Relations +0.6 · …"), etkisi mevcut bir okuyucuya yazar (ticaret takası, fatura
+satırı, teçhizat deposu, geçiş, barış masası, parti desteği, kıvılcım puanı), ilişki defterine bir
+kayıt düşer, YZ çeyreklik adımda aynı kapıdan kullanır ve oyuncuya masadan teklif eder (masa kapısı:
+en çok 3 açık teklif). Her seçeneğin kendi `DIP_AI` kolu vardır: kapalıyken parmak izi bugünküyle
+bayt bayt aynı. Tür başına tavan 2-3 (ev ödevi testi: ülke sayısıyla büyüyen iş yok, sürekli söz).
+
+**Seçenekler** (sayılar öneridir; ölçümle ayarlanır):
+
+1. **Ticaret antlaşması** (en-çok-kayrılan ulus, 1932 imparatorluk tercihi). 10 SG, beş yıl,
+   yenilenir; savaş, ambargo ya da rakip ilanı bozar. *Etki:* takasta ortak öne geçer (alıcı
+   sırasında ×1.5) ve ticaret yasasının ihracat payı ortağa uygulanmaz: korumacı ülke de ortağına
+   fazlasının tamamını satar. İki taraf +10. *Hüküm:* tamamlayıcılık (bizim fazlamız onların
+   açığını ne kadar kapatıyor, tersi), ilişki/25, iddia −1.5, şöhret. *YZ:* Kapalı olmayan ticaret
+   yasasıyla en tamamlayıcı temasına (en çok 2). *Testler:* cümle "fazlamızın tamamı onlara
+   satılabilir, malları pazarımızda öne geçer" ✓; ev ödevi ≤3 ✓; gürültü ortak ticaret hacmi ve
+   fonla ölçülür.
+2. **Sübvansiyon** (Fransız kredileri Rusya'ya, İngiliz yardımları). Açmak 5 SG; her hafta
+   çıktımızın %3'ü fatura satırı olarak onların kalkınma fonuna (tazminatın yolu:
+   `econ/bills.js` TREATY_SHARE, `turn.payTreaties`). Alan haftada +0.5, +30'a kadar. *YZ:* ilk 8
+   büyük güç tehdit altındaki garantili ya da müttefik küçük devlete (tehdit bitince keser).
+   *Testler:* cümle ✓, ev ödevi ≤2 ✓, gürültü alanın kalkınmasıyla ölçülür.
+3. **Silah yardımı: satış ya da ödünç** (Lend-Lease 1941, Krupp/Škoda ihracatı). Sürekli emir:
+   deponun kendi ordumuzun hedefini aşan kısmı (haftada en çok bir tavan) alıcının deposuna akar.
+   *Satış:* alıcı teçhizatın IC değerinin %75'ini fonundan öder (para korunur). *Ödünç:* bedava,
+   alan haftada +0.5 (+40'a kadar); alıcının düşmanının defterine "Arms our enemy" yazılır. Alıcı
+   savaşta, tehdit altında ya da müttefik olmalı. *YZ:* deposu taşan YZ savaştaki müttefikine ya da
+   garantilisine ödünç, savaştaki dostuna satış (en çok 1). *Testler:* cümle "depomuzun fazlası
+   (haftada en çok N tüfek) X'e gider" ✓; ev ödevi ≤2 ✓; gürültü alıcının donanım oranı ve
+   savaş sonucuyla ölçülür.
+4. **Askerî geçiş hakkı** (Belçika 1914 reddetti, Finlandiya 1940 verdi). 15 SG, beş yıl; savaşsız
+   geçiş kaydı (`nationBirth.hasPassage`, kurtarıcı geçişiyle aynı); bitince 13 hafta ve eve dönüş
+   (`runPassages`). *Hüküm:* ilişki, gücümüzden korku, düşmanımızla bağları −2. *YZ:* yalnız
+   HÜKMÜYLE verir; istemesi cephe sisteminin (sınır taraması) geçiş toprağını görmesini ister —
+   ikinci aşama. *Testler:* cümle ✓, ev ödevi ✓; gürültü: oyuncu aracı, YZ dünyasında ölçülemez,
+   oyuncu testiyle doğrulanır.
+5. **Arabuluculuk** (Portsmouth 1905, Londra 1913). Başka iki ulusun savaşına 25 SG ile aracı
+   ol: iki taraf beyaz barışı (`peace.offerMeetsExpectation`) aracının ağırlığıyla (tolerans +15)
+   tartar; ikisi de kabul ederse barış imzalanır (`signPeace`), aracıya prestij +5, iki tarafın
+   defterine +15 (`mediated`, krizlerdeki kayıt). *YZ:* savaşta olmayan büyük güç bir yılı aşmış,
+   skoru ±10 içinde donmuş savaşa savaş başına bir kez. *Testler:* cümle "X ✓ (+3.1), Y ✗ (−6.0)" ✓;
+   ev ödevi ✓; gürültü: arabuluculukla biten savaş sayısı, savaş süresi; sınır payını düşürebilir.
+6. **Muhalefete destek** (Komintern parası, 1917 Bolşevikler). Gizli: bir ulusta bir partiye
+   haftada 0.25 SG; o partinin ham desteğine +12 (rotanın köşesinin yarısı, `supportTargets`).
+   Çeyrekte bir ifşa zarı (%10, oyunun zarı değil: tohum + ulus + hafta özeti): ifşada −40
+   ("Meddled in our politics"), şöhret +2, iş biter, iki yıl kilit. Etki seçimle, meşruiyetle,
+   liderle (darbe istikrar < %30) gelir. *YZ:* Sosyalist ya da Milliyetçi yönetilen ulus kendi
+   partisini o partinin iktidarda olmadığı komşuda (en çok 1). *Testler:* cümle ✓; ev ödevi ≤1 ✓;
+   gürültü hedefin parti payıyla ölçülür.
+7. **Boyun eğme talebi** (Kore 1905, Arnavutluk 1939). Toprak talebinin vassallık hâli: çok zayıf
+   komşuya (destekleriyle 3×) "vassalım ol ya da savaş". 40 SG + 4 şöhret; hüküm talebin
+   terazisi + egemenlik −1.5; kabulde VASSALIZE (doktrinin duruşu), retde 52 haftalık gerekçe.
+   *YZ:* talep gibi bazı savaş kararlarının YERİNE, hedef 3× zayıf ve hakkımız olan il yoksa.
+   *Testler:* ✓ ✓; gürültü vassal sayısı ve sınır payıyla (fethi vassallığa çevirir).
+8. **Azınlık antlaşması** (1919-20 azınlık antlaşmaları). Ev sahibi ile soydaş devlet arasında,
+   tek halk için: ev sahibi o halka sert araç kullanmaz (zorla asimilasyon, sürgün, ceza state'i),
+   soydaş onun davasını açmaz (kıvılcım ×0.5, krizde davacı olamaz); halkın huzursuzluğu −%10,
+   iki taraf +15; on yıl. İhlalde antlaşma düşer, soydaşa −40 ve 52 haftalık gerekçe. *YZ:* hareketi
+   Agitation'a varmış halkın zayıf soydaşı önerir, ev sahibi korkusuna göre tartar. *Testler:* ✓ ✓;
+   gürültü kriz sayısıyla (§19'un iki tohumluk +4.5 puanı altı tohumla kapandı: +2.0 / +0.1).
+9. **Nüfus mübadelesi** (Lozan 1923, Neuilly 1919). Barışta, iki komşu birbirindeki halklarını
+   değişir (krizin çözümüyle aynı kod: yolda %3, istikrar −5 bir yıl). 30 SG; hüküm iki tarafın
+   hareket baskısı ve payı. *YZ:* karşılıklı Agitation'lı azınlık çiftlerinde, nadiren. *Testler:*
+   ✓ ✓; gürültü azınlık payı ve kriz sayısıyla.
+10. **Tarafsızlık ilanı** (İsviçre, İsveç, Hollanda). Ulusal duruş: ittifak yok, saldırı savaşı
+    yok; bize saldıran +8 şöhret (pakt ihlali kadar), irademiz +0.15; ihracat çekiciliği +%10.
+    Bırakmak bedava, prestij −5, iki yıl kilit. *YZ:* müttefiksiz, tehdit altındaki küçük devlet
+    ilan eder; saldıran YZ tarafsız hedefin puanını ×0.6 sayar. *Testler:* cümle ✓, ev ödevi ✓;
+    **gürültü riski** (ilişkinin savaş eşiği de böyle bir çarpandı ve tek kararı döndürmedi,
+    §12): ölçülmeden kalmaz.
+11. **Toprak satın alma** (Danimarka Antilleri 1917). Fondan IC teklif et, başkent dışı bir il
+    için; hüküm fiyat ÷ değerleri (payı ve kendi halkı pahalandırır), fon sıkıntısı, ilişki.
+    *YZ:* zengin ulus iddia ettiği ili fakir komşudan, nadiren. *Testler:* ✓ ✓; sınır payına yeni
+    barışçıl kanal ekler, eşli ölçüyle.
+12. **Soydaş propagandası** (Südet partisi, İMRO). Ev sahibindeki halkımızın hareketi %50 hızlı,
+    kıvılcıma ek puan; haftada 0.25 SG ve şöhret. **Önerilmiyor:** krizlerin sınır payı zaten
+    eşiğin üstünde sanılıyordu (+4.5, iki tohum; altı tohumda +2.0 / +0.1); ancak azınlık
+    antlaşmasıyla birlikte ve ölçülerek.
+
+**Elenen:** etki alanı (garanti + elçi + ittifakın toplamı; ikinci bir sayaç olurdu), tarafsızlık
+paktı (bu oyunda uluslar zaten yalnız sözle savaşa girer: hükümsüz), gönüllü kolordu (başka
+bayrak altında tümen: ordu sistemi ister).
+
+**Karar (Kerem, 2026-11-29):** on iki seçeneğin hepsi. Önerilen ilk paket önce kuruldu (ticaret,
+silah, sübvansiyon, geçiş, arabuluculuk, muhalefet), kalan altısı ardından.
+
+**Kod.** Okuyucular yaprakta (`relations.js` §21 bölümü: `tradePactPairs`, `foreignFunding`,
+`propagandaOn`, `minorityPledge`, `isNeutral`, `contactsOf`), mantık dört dosyada: `accords.js`
+(ticaret, sübvansiyon, silah, geçiş), `intrigue.js` (parti parası, propaganda, ifşa), `minorityPacts.js`
+(azınlık antlaşması, mübadele), `sovereignty.js` (boyun eğme, tarafsızlık, satın alma); haftalık giriş
+ve arabuluculuk `statecraft.js` (`turn.js`, `runForeignPolicy`ten sonra; YZ çeyrekte bir,
+`turn % 13 === 10`). Okuyan kapılar: takas (`econ/trade.js`: ortak ×1.5 ve antlaşma geçişi), fatura
+(`econ/bills.js TREATY_SHARE.SUBSIDY`), siyaset (`supportTargets`), hareket (`movements.js` büyüme),
+kriz (`crises.js` kıvılcım ve davacı), kültür kapıları (`culturePolicy.js` söz verilen halka sert araç
+yok), savaş kapısı (`diplomacy.js` tarafsız ilan edemez, tarafsıza saldırı şöhreti), ittifak ve
+garanti (tarafsız kuramaz), YZ hedef seçimi (`ai.js`: tarafsız ×0.6, boyun eğme talebi). Masa kayıtları
+`relations.registerDeskHandler` ile (pacts.js yeni modülleri import etmez). Kayıt sürümü 28: hepsi
+`treaties`/`passage` içinde, tarafsızlık `NATION_FIELDS.neutrality`. Kollar `DIP_AI.trade` …
+`.propaganda`; `DIP_ARMS=base` §21'den önceki kollardır (9d53314 ile parmak izi aynı: BORDER7 ve
+SMOKE1, 78×62 × 1040 hafta; başka tohumda ölçülmedi).
+Ekran: dosyada ikinci kat "Trade & aid" / "Intrigue & land" (yalnız anlamlı kutular), masa şeridinde
+tek "More actions" kutusu, taahhüt listesinde satırlar ve tarafsızlık düğmesi ("Our stance").
+İkonlar Codex (`assets/incoming/arayuz/diplomasi-secenek-ikon.webp`, `scripts/art/slice-dip-options.py`).
+Ölçü `npm run audit:statecraft` (kaldıraçlar + YZ kullanımı); arayüz `scripts/ui/statecraft.plan.mjs`.
+
+**Uygulanan kurallar** (öneriden sapmalar): ticaret antlaşmasında ortağa açılan fazla yasa
+payının üstündekinin YARISIDIR (`RESERVE` 0.5), YZ ulus başına tek antlaşma imzalar ve yalnız kendi
+gözünden kazanç parçaları ≥ 1.5 iken (ilişki tek başına antlaşma kurdurmaz), SG ≥ 60. Sübvansiyonu YZ
+yalnız SAVAŞTAKİ müttefikine/garantilisine verir, savaş bitince 13 haftada keser. Silahı YZ deposu
+hedefinin 1.5 katını aşınca müttefikine ödünç, ilişkisi ≥ 25 dosta satar. Boyun eğme talebinin
+kapısı oyuncuda 3×, YZ'de 4× üstünlüktür. YZ–YZ arabuluculuğu yalnız bir yılı aşmış ve skoru ±3
+içindeki savaşa (beyaz barışın sınırı zaten değiştirmeyeceği). Tarafsızın ihracat çekiciliği +%20
+(+%10'da gelir +%4.4, eşik altı). Toprak satın almada satıcının kendi halkının çoğunluk olduğu il
+satılık değildir (fiyatı iki yıllık çıktısı × (1 + 4 × pay)). Barış mübadelesi ilde silah altındakilerin
+iki katı nüfus bırakır (yoksa sonraki nüfus düşüşünde asker sayısı nüfusu aşıyordu: değişmez ihlali,
+SC3). Azınlık antlaşmasında ev sahibinin hükmü huzursuzluğu ağır sayar (ilk ayarda YZ hiç imzalamıyordu).
+
+**Ölçüm (2026-12-02, tek dondurulmuş kod; aşağıdakilerin hepsi aynı koddan).** Önceki koşular
+ayarlar değişirken alınmıştı, sayıları silindi. Bu ölçümden sonra ayar değiştirilmedi.
+
+**Kaldıraçlar** (`audit:statecraft`, 78×62, 3 tohum, zorla kurulan kayıt eşli; geçme şartı etki
+≥ max(2 × dürtü, %5) ve her tohumda aynı yön): **8 çalışıyor, 4 gürültü altı.**
+- Çalışan: ticaret ihracat geliri +%9.5 · sübvansiyon alanın kalkınması +%20.5 (6 yıl) · silah ödüncü
+  alanın tüfeği +%76.6 · parti parası +%13.3 (bir tohumda +%0.2) · propaganda +%11.0 · azınlık
+  antlaşması kriz kıvılcımı −%33.3 · mübadele azınlık payı −%99 · tarafsızlık ihracatı +%8.2.
+- Gürültü altı: azınlık antlaşmasının hareket etkisi −%4.7 · tarafsıza saldırı −%11.1 (iki tohumda 0) ·
+  boyun eğmeyle vassal +%24.4 (bir tohumda 0) · arabuluculukla savaş haftası −%1.0 (iki tohumda 0).
+- Geçiş hakkı ve toprak satın almanın kaldıraç ölçüsü YOK; boyun eğme ve arabuluculuğunki geçmedi.
+  Bu dördü yalnız işlev denemesi ve kullanım sayısıyla biliniyor.
+- Sondalar elle ayarlandı: propaganda sondasının ölçtüğü çift, azınlık sondasının okuduğu sayı ve
+  tarafsızlığın `EXPORT` sabiti (+%10 → +%20) ilk hâlleri eşiği geçmeyince değişti.
+
+**YZ kullanımı** (bütün kollar, 78×62, SC1-3 × 20 yıl): ticaret imzası 32/38/35, sübvansiyon 1/3/0,
+silah ödüncü 1/4/1 (satış 0/1/0), arabuluculuk 2/3/3, ifşa 14/3/3, boyun eğme talebi 4/9/4 (kabul
+1/4/3), tarafsızlık 3/1/2 (ihlal 2/1/1), azınlık antlaşması 9/9/5, mübadele 3/2/1, satın alma 8/9/3,
+propaganda yalnız SC1'de. Geçiş hakkını YZ istemez (cephe sistemi geçiş toprağını görmez).
+
+**Sınırlar** (`border-change-audit`, 78×62 × 30 yıl). Ayar BORDER1-6'da beş kez denendi: −5.58, −4.50,
+−2.24, −5.14, −3.60; eşiğe giren sonuncuda durulduğu için o sayı kanıt değildir. Kanıt, ayarda hiç
+kullanılmamış BORDER7-18'dir:
+
+| Kol (12 tohum) | Savaş + talep payı | Savaş | Ulus (sonda) | En yüksek tohum |
+|---|---|---|---|---|
+| base (§21 kapalı) | %16.64 | 776 | 428 | %25.9 |
+| placebo (base + zar) | %14.62 | 671 | 405 | %21.2 |
+| **bütün kollar** | **%13.21** | 622 | 382 | %18.3 |
+
+- Pay farkı −3.43 (±1.19 standart hata): ±4 eşiği tutuyor. En yüksek tohum %33 altı, TEST 1-3 doğru.
+- Yukarıdaki tablo kol başına TEK zardır ve şanslı uçlara denk geldi (base dört zarın en yükseği, kollar
+  en düşüğü). Pay farkı tekrarlı zarla ölçülmedi; ±4'ün içinde kaldığı tek zara dayanır.
+- **Ülke sayısı düşmüyor** (2026-12-02 sayımı; her doğum ve yıkılış sebebiyle). BORDER7-18 × 4 zar:
+  34.73 → 33.77 (−0.96 ±1.24). Hiç kullanılmamış BORDER19-42 × 2 zar: 32.67 → 34.19 (+1.52 ±0.69). 36
+  dünya birlikte: 33.35 → 34.05 (+0.69 ±0.64). Önceki "−32 gürültü değil" cümlesi yanlıştı.
+- **Gerçek değişim savaşta** (36 dünya, dünya başına 30 yıl): sebepsiz saldırı savaşı 20.2 → 10.4
+  (−9.7 ±0.8), talep savaşı 8.1 → 11.9 (+3.8 ±0.6), toplam savaş 60.2 → 53.8 (−6.4 ±2.3), yıkılan
+  devlet 8.3 → 6.6 (−1.7 ±0.3).
+- **Sebebi boyun eğme talebi** (tek kol ölçüsü, BORDER7-18 × 2 zar): `base,submission` sebepsiz savaşı
+  −9.2 ±1.1, toplam savaşı −8.8 ±2.5 indiriyor; bütün kollar −8.8 ve −8.9. Ticaret (−1.5 ±3.5), arabuluculuk,
+  tarafsızlık, azınlık, satın alma, yardım ve gizli işlerin hiçbiri sebepsiz savaşı azaltmıyor. YZ dört
+  kat güçlüyse savaş ilan etmek yerine talep yolluyor (`ai.js`): hedef boyun eğer, reddedip "talep" savaşına
+  girer ya da isteyen geri adım atar. Üç sonucun sayısı ayrı sayılmadı; geçiş ve mübadele tek başına denenmedi.
+  **Karar (Kerem, 2026-12-02): böyle kalsın;** `SUBMISSION.AI_RATIO` 4 değişmez.
+
+**Denetimler.** `audit:determinism`, `audit:tech-effect`, `audit:peoples`, `audit:crises --roundtrip`
+temiz. `audit:save` temiz: TRADE, SUBSIDY, ARMS, FUNDING, PROPAGANDA, LOCK, MINORITY, BOUGHT, geçiş ve
+tarafsızlık kayıtları ile altı teklif türü ve boyun eğme masası 104 hafta birebir; MEDIATED kaydı ile
+ret sonrası boyun eğme gerekçesi testte YOK.
+- `audit:diplomacy` (160×96, STAT1-3 × 20 yıl; YZ ve `--active`): değişmezler 0, yalnız tabanda da olan
+  "talep hükmü" MEDIUM'u. Daha önceki ayarlarda görülüp bu kodda çıkmayanlar: "ölü kaldıraç: yields"
+  (0/0/0; şimdi 3/0/4, tabanda 2/3/0), bir savunucu hesapsız (STAT2, nedeni araştırılmadı), sarkaç
+  (tabanda da var, 36-53).
+- `audit:econ`: değişmez ihlali yok. **MEDIUM "barışta ikmal krizi" %0.6 (eşik %0.5; base ve placebo
+  %0.0):** 281 haftanın 280'i ec2'de tek ili kalan Sareria'dır. Boyun eğme talebini üç kez aldı, ilini
+  kaybetti, tazminata bağlandı (187. hafta), dördüncü talepte vassal oldu (263): ordu + haraç tek ilin
+  faturasını aşıyor. Vassallık §21'den gelir; önceki savaşın talep reddinden çıktığı izlenmedi. Düzeltilmedi (açık iş). Önceki "savaşta ikmal krizi azalır" notu
+  geri alındı: base %8.7, placebo %1.8, kollar %5.0. Kauçuk kıtlığı %53.8 / %53.2 → %40.4 (tek koşu).
+- `audit:homeland`: yalnız "çeşitlilik" MEDIUM'u (en kötü x0.60); 9d53314'te de var (x0.55).
+- Koşulmadı: audit:mechanics, policies, programme, war-end; kolların tek tek sınır etkisi (bu kodla).
+
+**Yeniden doğan devlet (2026-12-02).** Ölen devletin karşı taraflardaki kayıtları (oyuncunun ittifakı,
+paktlar, gerekçeler, geçiş izni) silinmiyordu; aynı halk yeniden devlet kurunca `movements.awaken`
+yalnız kendi listesini boşaltıyor, ittifak tek taraflı kalıyordu. §21'den önce de vardı (9d53314'te aynı
+sahne aynı sonuç). STAT2 etkin koşusunda izlendi: devlet 77, 313'te müttefik, 533'te öldü, 815'te doğdu;
+227 simetri ihlali. Düzeltme `relations.dropTiesTo` (awaken çağırır): aynı koşuda 227 → 0.
+Açık (koddan okundu, oyunda denenmedi): ölü müttefik, devleti yeniden doğana dek oyuncunun iki ittifak yerinden birini tutar ve ekranda
+görünmediği için bozulamaz (`reviewAlliances` oyuncuyu atlar).
