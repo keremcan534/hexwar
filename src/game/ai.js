@@ -47,6 +47,7 @@ import {
 import { DEMAND, DIP_AI, WAR_GATE } from './dipDefs.js';
 import { leverOf } from './leaderDefs.js';
 import { cbOf, napBetween, removeTreaty } from './relations.js';
+import { aiSubmission, neutralTargetWeight } from './sovereignty.js';
 import {
   aggressionOdds, answerPendingDelegated, demandBlockers, demandCandidates, grudgeOf, hasOddsProbe, issueDemand,
   pendingDemandBetween, probeOdds, warReadiness,
@@ -294,7 +295,7 @@ function diplomacy(game, nation, rng) {
     // agirlik (bkz. alliances.refreshRivals). Kin (R2b) toprağımızı alanı öne
     // çeker; uygun olmayanı uygun yapmaz.
     const score = ratio * Math.log(1 + contact)
-      * (other.id === nation.rivalId ? 1.35 : 1) * grudgeOf(odds);
+      * (other.id === nation.rivalId ? 1.35 : 1) * grudgeOf(odds) * neutralTargetWeight(other);
     if (score > bestScore) {
       bestScore = score;
       bestTarget = other;
@@ -318,6 +319,9 @@ function diplomacy(game, nation, rng) {
       }
     }
   }
+  // BOYUN EĞME (kol `submission`, TASARIM §21): hakkımız olan il yoksa ve hedef
+  // destekleriyle üç kat zayıfsa "vassalım ol ya da savaş" — savaşın yerine.
+  if (bestTarget && DIP_AI.submission && !cbOf(nation, bestTarget.id, turn) && aiSubmission(game, nation, bestTarget)) return;
   // Reddedilmiş talebin gerekçesi elimizdeyse savaş onu kullanır (bedava,
   // hedef talep edilen province).
   const cb = bestTarget ? cbOf(nation, bestTarget.id, turn) : null;

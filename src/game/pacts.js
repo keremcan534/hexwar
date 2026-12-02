@@ -30,7 +30,8 @@ import { worldWarTension } from './worldEvents.js';
 import { noteDelegated } from './delegation.js';
 import { runVassals } from './vassals.js';
 import {
-  alliedPair, cbOf, deed, defendersOf, dropPending, ensureDiplo, envoyBlockers, findPending, grantPassage,
+  alliedPair, cbOf, covertOpsOf, deed, defendersOf, deskHandlerOf, dropPending, ensureDiplo, envoyBlockers, findPending,
+  grantPassage, isNeutral,
   guaranteeBond, guaranteeOf, guaranteesGiven, guarantorsOf, hostilePair, hostileWithAnyone, markFaithless, napOf,
   napsOf, noteDiplomacy, overlordIdOf, pendingFor, postEnvoy, proposalGate, pushPending, pushProposal, recallEnvoy,
   regardOf, removePair, removeTreaty, tendEnvoys, vassalBond,
@@ -235,6 +236,7 @@ export function guaranteeBlockers(world, g, p, turn = world.turn ?? 0, { ai = fa
   if (hostilePair(world, g.id, p.id)) out.push('We are at war or under ultimatum with them');
   if (hostileWithAnyone(world, p.id)) out.push('A guarantee deters; it does not join a war in progress');
   if (g.rivalId === p.id || p.rivalId === g.id) out.push('Rivals guarantee nothing');
+  if (isNeutral(g)) out.push('A neutral state guarantees no one');
   const lord = overlordIdOf(world, p.id, turn);
   if (lord >= 0) out.push(`They are not independent: ${nameOf(world, lord)} is their overlord`);
   const myLord = overlordIdOf(world, g.id, turn);
@@ -854,6 +856,9 @@ function callStillValid(world, rec) {
 function pendingInvalid(game, rec, turn) {
   const world = game.world;
   if (!world.nations[rec.to]?.alive) return 'the addressee is gone';
+  // §21 seçeneklerinin kayıtları kendi işleyicisiyle sınanır (relations.registerDeskHandler).
+  const handler = deskHandlerOf(rec);
+  if (handler) return handler.invalid(game, rec, turn);
   if (rec.kind === 'call') {
     if (!world.nations[rec.defender]?.alive || !world.nations[rec.aggressor]?.alive) return 'a party is gone';
     if (!hostilePair(world, rec.defender, rec.aggressor)) return `${nameOf(world, rec.defender)} and ${nameOf(world, rec.aggressor)} are no longer at war`;
@@ -902,6 +907,8 @@ export function resolvePending(game, id, choice, { via = 'player' } = {}) {
     game.turns?.addLog?.(`The request lapses: ${invalid}.`, { kind: 'DIPLOMACY', tier: TIER.AMBIENT });
     return { ok: false, reason: invalid };
   }
+  const handler = deskHandlerOf(rec);
+  if (handler) return handler.answer(game, rec, choice, turn, via);
   if (rec.kind === 'call') return answerCall(game, rec, choice, turn, via);
   if (rec.kind === 'proposal') return answerProposal(game, rec, choice, turn, via);
   if (rec.kind === 'demand') return answerDemand(game, rec, choice, turn, via);
@@ -910,7 +917,7 @@ export function resolvePending(game, id, choice, { via = 'player' } = {}) {
 
 function dismissFor(game, rec) {
   const keys = rec.kind === 'call' ? [`call:${rec.aggressor}`]
-    : rec.kind === 'demand' ? [`demand:${rec.id}`] : [`dip-req:${rec.id}`];
+    : rec.kind === 'demand' || rec.kind === 'submission' ? [`demand:${rec.id}`] : [`dip-req:${rec.id}`];
   game.notifications?.dismissKeys?.(keys);
 }
 
@@ -1074,7 +1081,13 @@ export function answerPendingDelegated(game, nation) {
   const world = game.world;
   const turn = turnOf(game);
   for (const rec of [...pendingFor(world, nation.id)]) {
-    if (rec.kind === 'demand' && rec.answer) continue;
+    if ((rec.kind === 'demand' || rec.kind === 'submission') && rec.answer) continue;
+    const handler = deskHandlerOf(rec);
+    if (handler) {
+      if (!findPending(world, rec.id)) continue;
+      resolvePending(game, rec.id, handler.ministry(game, nation, rec, turn), { via: 'ministry' });
+      continue;
+    }
     if (rec.kind === 'call') {
       if (callExcuse(world, rec, turn)) resolvePending(game, rec.id, 'stay', { via: 'ministry' });
       else resolvePending(game, rec.id, 'join', { via: 'ministry' });
@@ -1102,6 +1115,12 @@ export function answerPendingDelegated(game, nation) {
 /** Zaman aşımı: kural — zaman aşımı savaşa sokmaz, yükümlülük imzalamaz. */
 function expirePending(game, rec, turn) {
   const world = game.world;
+  const handler = deskHandlerOf(rec);
+  if (handler) {
+    if (handler.expire) handler.expire(game, rec, turn);
+    else resolvePending(game, rec.id, 'decline', { via: 'timeout' });
+    return;
+  }
   if (rec.kind === 'call') {
     const me = world.nations[rec.to];
     const defender = world.nations[rec.defender];
@@ -1147,6 +1166,11 @@ function runPending(game, turn) {
       if (rec.to === playerOf(game)) {
         game.turns?.addLog?.(`A request lapses: ${invalid}.`, { kind: 'DIPLOMACY', tier: TIER.AMBIENT });
       }
+      continue;
+    }
+    const handler = deskHandlerOf(rec);
+    if (handler?.followUp && rec.answer) {
+      handler.followUp(game, rec, turn);
       continue;
     }
     if (rec.kind === 'demand' && rec.answer === 'refuse') {
@@ -1395,7 +1419,21 @@ function settleUpkeep(game) {
       continue;
     }
     const given = guaranteesGiven(nation);
-    if (given.length) revokeGuarantee(game, nation, given[given.length - 1].partner, { calm: true });
+    if (given.length) {
+      revokeGuarantee(game, nation, given[given.length - 1].partner, { calm: true });
+      continue;
+    }
+    // Gizli iş en son düşer (§21): para bitince ajan geri çekilir, ifşa olmadan.
+    const ops = covertOpsOf(nation);
+    if (ops.length) {
+      const op = ops[ops.length - 1];
+      removeTreaty(nation, op.type, op.partner);
+      tellPlayer(game, nation.id, {
+        kind: 'POLITICS', tier: TIER.IMPORTANT, key: `covert:${op.partner}`,
+        title: `Our agents in ${nameOf(world, op.partner)} are withdrawn`,
+        detail: 'No political power is left to pay them.',
+      });
+    }
   }
 }
 
@@ -1454,4 +1492,4 @@ export function pendingCallAgainst(world, meId, aggressorId) {
   return (world.diplo?.pending ?? []).find((rec) => rec.kind === 'call' && rec.to === meId && rec.aggressor === aggressorId) ?? null;
 }
 
-export { verdictParts };
+export { dismissFor, verdictParts };

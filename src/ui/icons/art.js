@@ -144,6 +144,18 @@ const DIPLOMACY_FILE = {
   embargo: 'diplomacy-photo/embargo',
   vassal: 'diplomacy-photo/vassal',
   peace: 'diplomacy-photo/peace',
+  // §21 seçenekleri (2026-12-02, Codex; scripts/art/slice-dip-options.py).
+  trade: 'diplomacy-photo/trade',
+  subsidy: 'diplomacy-photo/subsidy',
+  arms: 'diplomacy-photo/arms',
+  mediation: 'diplomacy-photo/mediation',
+  funding: 'diplomacy-photo/funding',
+  propaganda: 'diplomacy-photo/propaganda',
+  submission: 'diplomacy-photo/submission',
+  neutrality: 'diplomacy-photo/neutrality',
+  minority: 'diplomacy-photo/minority',
+  exchange: 'diplomacy-photo/exchange',
+  purchase: 'diplomacy-photo/purchase',
 };
 
 /** Donanma panelinin hâlleri ve bölümleri. */
@@ -391,7 +403,7 @@ export function gaugeArt(id, size = 'sm') {
 // Diplomasi, donanma ve tarih ikonları düğmenin, başlığın ya da satırın
 // İÇİNDE durur: amblem gibi çerçevesiz (ışık halkası metin satırını taşırırdı).
 
-/** Diplomasi: alliance, guarantee, pact, access, demand, embargo, vassal, peace. */
+/** Diplomasi: alliance, guarantee, pact, access, demand, embargo, vassal, peace + §21 (trade, subsidy, arms, …). */
 export function diplomacyArt(id, size = 'xs') {
   const file = DIPLOMACY_FILE[id];
   return file ? img(file, id, `art-${size} art-emblem`) : '';

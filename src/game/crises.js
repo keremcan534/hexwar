@@ -28,9 +28,11 @@ import {
 } from './crisisDefs.js';
 import { atWar, declareWar, hostile, nationStrength, overlordOf, relation, warBlockers } from './diplomacy.js';
 import { isAllied } from './alliances.js';
-import { deed, defendersOf, napOf, noteDiplomacy, regardOf, removeTreaty } from './relations.js';
+import {
+  deed, defendersOf, minorityPledge, napOf, noteDiplomacy, propagandaOn, regardOf, removeTreaty,
+} from './relations.js';
 import { warReadiness } from './pacts.js';
-import { DEMAND } from './dipDefs.js';
+import { DEMAND, MINORITY, PROPAGANDA } from './dipDefs.js';
 import { scoreboard } from './hegemony.js';
 import { capitalProvinceOf, invalidateWarCosts, realmShare } from './peace.js';
 import { addInfamy, provinceAnnexInfamy } from './infamy.js';
@@ -463,10 +465,13 @@ function scanFlashpoints(game, turn) {
       const kin = (kinOf.get(c) ?? []).filter((n) => n.id !== host.id);
       const adjacent = kin.some((k) => borders(world, land, k.id));
       const share = (row.people.get(c) ?? 0) / row.total;
-      const score = (SPARK.MOVEMENT * progress + (state?.crisis ? SPARK.DEMAND_CRISIS : 0)
+      let score = (SPARK.MOVEMENT * progress + (state?.crisis ? SPARK.DEMAND_CRISIS : 0)
         + (kin.length ? (adjacent ? SPARK.KIN_ADJACENT : SPARK.KIN_FAR) : 0)
         + (oppressed ? SPARK.OPPRESSION : 0) + (stance === 'repress' ? SPARK.REPRESS : 0)
         + (shaken ? SPARK.FALTERING : 0) + Math.min(SPARK.SHARE_CAP, share * SPARK.SHARE)) * era;
+      // Dış el (TASARIM §21): propaganda kıvılcımı besler, azınlık antlaşması söndürür.
+      if (propagandaOn(world, host.id, c) >= 0) score += PROPAGANDA.SPARK * era;
+      if (minorityPledge(world, host.id, c, turn)) score *= MINORITY.SPARK;
       const kind = oppressed ? 'oppression' : adjacent ? 'irredenta' : 'liberation';
       scores.set(`${host.id}:${c}`, { host: host.id, culture: c, kind, score: Math.min(100, score) });
     }
@@ -515,7 +520,10 @@ function pickBacker(world, host, fp, ctx, turn, cache) {
   const land = releaseProvincesOf(world, host, fp.culture);
   let kin = null;
   if (fp.kind !== 'breakup') {
-    const list = (ctx.kinOf.get(fp.culture) ?? []).filter(free);
+    // Azınlık antlaşmasıyla söz veren soydaş davayı açmaz (TASARIM §21).
+    const pledged = (n) => (n.treaties ?? []).some((t) => t.type === 'MINORITY' && t.role === 'kin'
+      && t.partner === host.id && t.culture === fp.culture && (t.until ?? Infinity) > turn);
+    const list = (ctx.kinOf.get(fp.culture) ?? []).filter((n) => free(n) && !pledged(n));
     list.sort((a, b) => (borders(world, land, b.id) - borders(world, land, a.id))
       || (strengthOf(world, cache, b.id) - strengthOf(world, cache, a.id)) || a.id - b.id);
     kin = list[0] ?? null;
@@ -1061,14 +1069,21 @@ function backDown(game, crisis, why) {
    ÇÖZÜMÜN UYGULANMASI — mevcut kapılardan
    -------------------------------------------------------------------------- */
 
-/** Halkı `from`dan `targets`e taşır (hepsini); yolda `loss` ölür. Boşalan province iskân adayıdır. */
-function moveCulture(world, from, cultureId, targets, loss) {
+/**
+ * Halkı `from`dan `targets`e taşır (hepsini); yolda `loss` ölür. Boşalan province iskân adayıdır.
+ * `margin`: ilde silah altındakilerin bu katı kadar ek nüfus kalır (0 = bugünkü kural: yalnız
+ * askerin altına inilmez). Barış mübadelesi 1 verir: il askerinin iki katının altına inmez,
+ * yoksa sonraki nüfus düşüşünde asker sayısı nüfusu aşıyordu (audit:statecraft, SC3).
+ */
+function moveCulture(world, from, cultureId, targets, loss, margin = 0) {
   const result = { moved: 0, dead: 0, tiles: [], vacated: [] };
   if (!targets.length) return result;
   for (const province of world.provinces ?? []) {
     if (province.owner !== from.id || !province.econ) continue;
     const before = province.econ.population ?? 0;
-    const taken = takePeople(province, cultureId, Math.round(peopleIn(province, cultureId)));
+    const wanted = Math.round(peopleIn(province, cultureId));
+    const cap = margin > 0 ? Math.max(0, Math.floor(before - (1 + margin) * (province.econ.soldiers ?? 0))) : wanted;
+    const taken = takePeople(province, cultureId, Math.min(wanted, cap));
     if (!(taken > 0)) continue;
     province.econ.emptiedFrom = Math.max(province.econ.emptiedFrom ?? 0, before);
     if (province.homeland === cultureId) province.homeland = -1;
@@ -1093,6 +1108,21 @@ function receivingProvinces(world, nation, nearId, limit = 4) {
   const border = own.filter((p) => (p.neighbors ?? []).some((id) => world.provinces?.[id]?.owner === nearId));
   return (border.length ? border : own)
     .sort((a, b) => (b.econ.population ?? 0) - (a.econ.population ?? 0) || a.id - b.id).slice(0, limit);
+}
+
+/**
+ * BARIŞTA NÜFUS MÜBADELESİ (TASARIM §21, minorityPacts.js): krizin 'exchange'
+ * çözümünün aynısı, kriz olmadan. `a`daki `b` halkı `b`ye, `b`deki `a` halkı
+ * `a`nın boşalan yerlerine; yolda `loss` ölür. Döner: taşınan, ölen, kareler.
+ */
+export function exchangePeoples(game, a, b, loss) {
+  const world = game.world;
+  const out = moveCulture(world, a, b.culture, receivingProvinces(world, b, a.id), loss, 1);
+  const homes = out.vacated.map(({ province, taken }) => ({ province, weight: taken }));
+  const back = moveCulture(world, b, a.culture, homes.length ? homes : receivingProvinces(world, a, b.id), loss, 1);
+  const tiles = [...out.tiles, ...back.tiles];
+  if (tiles.length) game.renderer?.invalidateTiles?.(tiles);
+  return { people: out.moved + back.moved, dead: out.dead + back.dead, out: out.moved, back: back.moved };
 }
 
 function enfranchise(game, host, cultureId) {

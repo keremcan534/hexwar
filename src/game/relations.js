@@ -13,7 +13,7 @@
 // yalnız (d, t) taşıdığı için yüklenen oyun aynı değeri okur.
 
 import {
-  AUTONOMY, DEEDS, DESK, DIP_AI, ENVOY, GUARANTEE, REGARD,
+  AUTONOMY, DEEDS, DESK, DIP_AI, ENVOY, FUNDING, GUARANTEE, PROPAGANDA, REGARD,
 } from './dipDefs.js';
 // chronicle.js yalnız calendar.js'i import eder: yaprağın yaprağı, döngü kurmaz.
 import { HISTORY_KIND, recordHistory } from './chronicle.js';
@@ -86,6 +86,27 @@ export function deed(world, obsId, subjId, kind, T = world.turn ?? 0, scale = 1)
     list.push([kind, delta, T]);
   }
   pruneList(ledger, subjId, T);
+}
+
+/**
+ * Sürekli bir işin defter kaydı (elçinin kalıbı): kayıt her hafta `rate` kadar
+ * büyür, `cap`te durur (eksi kayıtta tavan eksidir). Haftalık küçük kayıt
+ * deed() ile yazılsa budanırdı; burada tek kayıt büyür. TASARIM §21.
+ */
+export function growDeed(world, obsId, subjId, kind, rate, cap, T = world.turn ?? 0) {
+  if (obsId === subjId || obsId == null || subjId == null || obsId < 0 || subjId < 0) return;
+  const observer = world.nations[obsId];
+  if (!observer?.alive || !world.nations[subjId]?.alive || !DEEDS[kind]) return;
+  const ledger = (observer.regard ??= {});
+  const list = (ledger[subjId] ??= []);
+  let entry = list.find((e) => e[0] === kind);
+  if (!entry) {
+    entry = [kind, 0, T];
+    list.push(entry);
+  }
+  const next = contribution(entry, T) + rate;
+  entry[1] = cap >= 0 ? Math.min(cap, next) : Math.max(cap, next);
+  entry[2] = T;
 }
 
 function pruneList(ledger, subjId, T) {
@@ -209,6 +230,21 @@ export function removeTreaty(nation, type, partnerId) {
   return nation.treaties.length !== before;
 }
 
+/**
+ * Ölen devletin eski hayatından kalan her söz düşer: ötekilerin listesinde ona
+ * yazılı anlaşmalar ve geçiş izinleri. Yeniden doğan devlet boş listeyle başlar;
+ * karşı taraf kalırsa ittifak tek taraflı olur (audit:diplomacy simetri).
+ */
+export function dropTiesTo(world, deadId) {
+  for (const nation of world.nations) {
+    if (nation.id === deadId) continue;
+    if (nation.treaties?.some((t) => t.partner === deadId)) {
+      nation.treaties = nation.treaties.filter((t) => t.partner !== deadId);
+    }
+    if (nation.passage?.[deadId]) delete nation.passage[deadId];
+  }
+}
+
 /** Simetrik anlaşmayı (ALLIANCE, NAP) iki listeden birden siler. */
 export function removePair(world, a, b, type) {
   const one = removeTreaty(world.nations[a], type, b);
@@ -286,10 +322,143 @@ export function markFaithless(world, breakerId, victimId, scale, T = world.turn 
 
 // --------------------------------------------------------- SİYASİ FATURA ---
 
-/** Elçi ve verilen garantilerin haftalık SG faturası (politics.runPolitics düşer). */
+/**
+ * Elçi, verilen garanti ve gizli işlerin haftalık SG faturası
+ * (politics.runPolitics düşer). Gizli iş yoksa toplam bugünküyle bayt bayt aynı.
+ */
 export function diplomaticUpkeep(nation) {
   if (!nation) return 0;
-  return (nation.envoys?.length ?? 0) * ENVOY.UPKEEP + guaranteesGiven(nation).length * GUARANTEE.UPKEEP;
+  const base = (nation.envoys?.length ?? 0) * ENVOY.UPKEEP + guaranteesGiven(nation).length * GUARANTEE.UPKEEP;
+  const ops = covertOpsOf(nation);
+  if (!ops.length) return base;
+  let covert = 0;
+  for (const op of ops) covert += op.type === 'FUNDING' ? FUNDING.UPKEEP : PROPAGANDA.UPKEEP;
+  return base + covert;
+}
+
+// ------------------------------------------ §21 ANLAŞMA OKUMALARI ---
+//
+// Yeni seçeneklerin (TASARIM §21) kayıtları da `nation.treaties`tedir. Okuyucular
+// burada durur ki takas (econ/trade.js), hareketler, krizler ve siyaset onları
+// mantık modüllerini (accords.js, statecraft.js) import etmeden okusun.
+
+/** Ticaret antlaşması (iki listede, aynı `until`). */
+export function tradePactOf(nation, partnerId, turn) {
+  return treaties(nation).find((t) => t.type === 'TRADE' && t.partner === partnerId && live(t, turn)) ?? null;
+}
+
+export function tradePactsOf(nation, turn) {
+  return treaties(nation).filter((t) => t.type === 'TRADE' && live(t, turn));
+}
+
+/**
+ * Dünyadaki ticaret antlaşması çiftleri (`a × n + b`, iki yön). Hiç yoksa
+ * null: takas o zaman bugünkü yoldan geçer (bayt bayt).
+ */
+export function tradePactPairs(world, turn) {
+  let pairs = null;
+  const n = world.nations.length;
+  for (const nation of world.nations) {
+    if (!nation.alive || !nation.treaties?.length) continue;
+    for (const t of nation.treaties) {
+      if (t.type !== 'TRADE' || !live(t, turn) || !world.nations[t.partner]?.alive) continue;
+      (pairs ??= new Set()).add(nation.id * n + t.partner);
+    }
+  }
+  return pairs;
+}
+
+/** Verilen sübvansiyonlar (ödeyenin listesinde; fatura satırı econ/bills.js). */
+export function subsidiesGiven(nation) {
+  return treaties(nation).filter((t) => t.type === 'SUBSIDY');
+}
+
+export function subsidyOf(nation, partnerId) {
+  return treaties(nation).find((t) => t.type === 'SUBSIDY' && t.partner === partnerId) ?? null;
+}
+
+/** Silah yardımları (verenin listesinde). */
+export function armsDealsOf(nation) {
+  return treaties(nation).filter((t) => t.type === 'ARMS');
+}
+
+export function armsDealOf(nation, partnerId) {
+  return treaties(nation).find((t) => t.type === 'ARMS' && t.partner === partnerId) ?? null;
+}
+
+/** Gizli işler (sponsorun listesinde): parti parası ve soydaş propagandası. */
+export function covertOpsOf(nation) {
+  return treaties(nation).filter((t) => t.type === 'FUNDING' || t.type === 'PROPAGANDA');
+}
+
+/** Sponsorun bu hedefteki gizli işi (tür verilirse yalnız o). */
+export function covertOpOf(nation, targetId, type = null) {
+  return treaties(nation).find((t) => (type ? t.type === type : (t.type === 'FUNDING' || t.type === 'PROPAGANDA'))
+    && t.partner === targetId) ?? null;
+}
+
+/** İfşadan sonraki kilit (`{type:'LOCK', partner, op, until}`, kendiliğinden düşer). */
+export function covertLockOf(nation, targetId, turn) {
+  return treaties(nation).find((t) => t.type === 'LOCK' && t.partner === targetId && live(t, turn)) ?? null;
+}
+
+/**
+ * `targetId` ulusundaki dış para: parti → ham destek (politics.supportTargets).
+ * Kimse ödemiyorsa null: destek hesabı bugünküyle aynı.
+ */
+export function foreignFunding(world, targetId) {
+  let out = null;
+  for (const nation of world.nations) {
+    if (!nation.alive || nation.id === targetId || !nation.treaties?.length) continue;
+    for (const t of nation.treaties) {
+      if (t.type !== 'FUNDING' || t.partner !== targetId) continue;
+      out ??= {};
+      out[t.party] = (out[t.party] ?? 0) + FUNDING.PULL;
+    }
+  }
+  return out;
+}
+
+/** `hostId` içindeki `cultureId` halkını kışkırtan sponsor; yoksa −1. */
+export function propagandaOn(world, hostId, cultureId) {
+  for (const nation of world.nations) {
+    if (!nation.alive || !nation.treaties?.length) continue;
+    for (const t of nation.treaties) {
+      if (t.type === 'PROPAGANDA' && t.partner === hostId && t.culture === cultureId) return nation.id;
+    }
+  }
+  return -1;
+}
+
+/** Ev sahibinin o halk için verdiği azınlık sözü (ev sahibinin listesinde, `role: 'host'`). */
+export function minorityPledge(world, hostId, cultureId, turn = world.turn ?? 0) {
+  return treaties(world.nations[hostId]).find((t) => t.type === 'MINORITY' && t.role === 'host'
+    && t.culture === cultureId && live(t, turn)) ?? null;
+}
+
+/** İki ulus arasındaki azınlık antlaşmaları (bu ulusun listesi). */
+export function minorityPactsOf(nation, turn) {
+  return treaties(nation).filter((t) => t.type === 'MINORITY' && live(t, turn));
+}
+
+/**
+ * Temas matrisi (kara komşuluğu). Haftanın ilk evresi `world.contacts`u kurar;
+ * ilk turdan önce (kuruluşta açılan dosya) yoksa çağıranın verdiği `compute`
+ * ile bir kez hesaplanıp tur başına önbelleğe alınır — dünyaya yazılmaz.
+ */
+const contactCache = new WeakMap();
+export function contactsOf(world, compute) {
+  if (world.contacts) return world.contacts;
+  const cached = contactCache.get(world);
+  if (cached && cached.turn === (world.turn ?? 0)) return cached.contacts;
+  const contacts = compute(world);
+  contactCache.set(world, { turn: world.turn ?? 0, contacts });
+  return contacts;
+}
+
+/** Tarafsız mı (ulusal duruş, `nation.neutrality`)? */
+export function isNeutral(nation) {
+  return nation?.neutrality?.since != null;
 }
 
 // ------------------------------------------------------------------ ELÇİ ---
@@ -447,6 +616,30 @@ export function pushProposal(world, record, turn = world.turn ?? 0) {
   return pushPending(world, {
     kind: 'proposal', ...record, turn, expires: turn + DESK.ANSWER,
   });
+}
+
+/**
+ * MASA KAYDI İŞLEYİCİLERİ (TASARIM §21). Yeni seçeneklerin teklif ve talepleri
+ * aynı masadan geçer (pacts.resolvePending, zaman aşımı, bakanlık, ekran);
+ * mantıkları kendi modüllerindedir. pacts.js onları import etseydi
+ * pacts → statecraft → pacts döngüsü kurulurdu: işleyici kayıt anında buraya
+ * yazılır. Anahtar: teklifte `proposal:TÜR`, öteki kayıtta `kind`.
+ *
+ * İşleyici: { invalid(game, rec, turn) → cümle|null,
+ *             answer(game, rec, choice, turn, via) → {ok, text?, reason?},
+ *             ministry(game, nation, rec, turn) → seçim,
+ *             expire(game, rec, turn) (yoksa 'decline'),
+ *             view(world, me, rec, turn) → ekran kaydı }
+ */
+const DESK_HANDLERS = new Map();
+
+export function registerDeskHandler(key, handler) {
+  DESK_HANDLERS.set(key, handler);
+}
+
+export function deskHandlerOf(rec) {
+  if (!rec) return null;
+  return DESK_HANDLERS.get(rec.kind === 'proposal' ? `proposal:${rec.treaty}` : rec.kind) ?? null;
 }
 
 /** Kaydın tam kopyası (save.js ve kaydet-yükle denetimi). */

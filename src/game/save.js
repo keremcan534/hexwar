@@ -224,6 +224,9 @@ const NATION_FIELDS = [
   // Politika paketi (policies.js): doktrin, işgal yasası, kamp rejimi ve halkları,
   // kaynaşma, sürekli emirler. Yokken (eski kayıt) bugünkü dünya: kayıt sürümü aynı.
   'policies',
+  // Tarafsızlık duruşu (TASARIM §21, statecraft.js): `{since, lockUntil}`. Yokken
+  // (eski kayıt) tarafsız değil. Öteki §21 kayıtları treaties/passage içindedir.
+  'neutrality',
 ];
 
 export function serialize(game) {

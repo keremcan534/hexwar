@@ -337,3 +337,14 @@ iç hareketinin (`movements.js`) başka bir devletin davası olması. Model `src
 (ya da `world.crisisArms`) krizleri kapatır, parmak izi krizlerden öncekiyle aynı kalır. Vahşet
 soyuttur: toptan yok etme yok, "kimliğin silinmesi" zorla asimilasyondur. Ölçü `npm run audit:crises`
 (160×96, 2 tohum × 30 yıl, açık/none eşli) ve `--roundtrip` (krizli dünyada kayıt + determinizm).
+
+Diplomasi seçenekleri (2026-12-02, TASARIM §21; Kerem: "seçenekler çok az, daha fazla diplomatik
+content"): ticaret antlaşması, sübvansiyon, silah yardımı (satış/ödünç), askerî geçiş, arabuluculuk,
+muhalefete destek, boyun eğme talebi, tarafsızlık, azınlık antlaşması, nüfus mübadelesi, toprak satın
+alma, soydaş propagandası. Okuyucular `relations.js` §21 bölümü; mantık `accords.js`, `intrigue.js`,
+`minorityPacts.js`, `sovereignty.js`, haftalık giriş + arabuluculuk `statecraft.js` (YZ çeyrekte bir,
+`turn % 13 === 10`). Masa kayıtları `relations.registerDeskHandler` (pacts.js bu modülleri import
+ETMEZ). Kollar `DIP_AI.trade … .propaganda`; `DIP_ARMS=base` §21 öncesidir (parmak izi bayt bayt aynı).
+Ekran: dosyada "Trade & aid / Intrigue & land" katı, masa şeridinde tek "More actions" kutusu,
+taahhüt listesinde tarafsızlık düğmesi. Ölçü `npm run audit:statecraft` (kaldıraçlar + YZ kullanımı),
+arayüz `scripts/ui/statecraft.plan.mjs`.

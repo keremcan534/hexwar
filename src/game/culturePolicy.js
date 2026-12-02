@@ -32,7 +32,7 @@ import { formatPopulation } from './economy.js';
 import { money } from './money.js';
 import { lawIndex } from './laws.js';
 import { controllerOf } from './control.js';
-import { deed } from './relations.js';
+import { deed, minorityPledge } from './relations.js';
 import {
   CAMP, CAMP_REGIMES, DEFAULT_REGIME, FUSION,
 } from './policyDefs.js';
@@ -125,10 +125,23 @@ export function settleMajority(world, province) {
 /** Sürgün ve toplama: hareketin en az bu ilerlemesi (Agitation). */
 const CRISIS_PROGRESS = 25;
 
+/**
+ * Azınlık antlaşmasının sözü (TASARIM §21, minorityPacts.js): sert araçlar o
+ * halka kapalıdır; önce antlaşmayı bozmak gerekir (bedeli soydaşın kini ve
+ * savaş gerekçesi). Antlaşma yoksa boş liste: kapı bugünkü gibi.
+ */
+function pledgeBlockers(world, nation, cultureId) {
+  const pledge = minorityPledge(world, nation.id, cultureId);
+  if (!pledge) return [];
+  return [`Our minority treaty with ${world.nations[pledge.partner]?.name ?? 'their kin state'} protects them: renounce it first.`];
+}
+
 /** Sürgün ve toplamanın ortak kapısı: kırık province ya da ilerlemiş hareket. */
 function crisisBlockers(world, nation, cultureId) {
   if (cultureId === nation.culture) return ['They are our own people.'];
   if (isAccepted(nation, cultureId)) return ['They are an accepted culture of this state.'];
+  const pledged = pledgeBlockers(world, nation, cultureId);
+  if (pledged.length) return pledged;
   // Hareketin var olması yetmez (her azınlığın "Grievances %0" hareketi
   // vardır, 1900'ün ilk haftasında dört halk sürülebiliyordu): en az
   // Agitation (%25) ya da kırık province.
@@ -408,6 +421,8 @@ export function forcedAssimilation(nation, cultureId) {
 export function forceBlockers(world, nation, cultureId) {
   if (cultureId === nation.culture) return ['They are our own people.'];
   if (isAccepted(nation, cultureId)) return ['They are an accepted culture: their children are already ours.'];
+  const pledged = pledgeBlockers(world, nation, cultureId);
+  if (pledged.length) return pledged;
   if (!ownProvinces(world, nation).some((p) => peopleIn(p, cultureId) > 0)) return ['They live nowhere in our lands.'];
   return [];
 }
@@ -523,7 +538,7 @@ function stateName(province) {
 export function intakeBlockers(world, nation, cultureId) {
   if (cultureId === nation.culture) return ['They are our own people.'];
   if (isAccepted(nation, cultureId)) return ['They are citizens: the law protects them.'];
-  const out = [];
+  const out = [...pledgeBlockers(world, nation, cultureId)];
   if (!campsOf(world, nation).length) out.push('We hold no penal state.');
   if (!ownProvinces(world, nation).some((p) => peopleIn(p, cultureId) > 0)) out.push('They live nowhere in our lands.');
   const progress = nation.movements?.[cultureId]?.progress ?? 0;

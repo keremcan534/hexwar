@@ -26,8 +26,8 @@ import {
   ALLIANCE_RULES, CALL, DIP_AI, READ,
 } from './dipDefs.js';
 import {
-  deed, defendersOf, grantPassage, guaranteeBond, guaranteeOf, lastDeedTurn, napOf, noteDiplomacy, overlordIdOf,
-  proposalGate, pushPending, pushProposal, regardOf,
+  deed, defendersOf, grantPassage, guaranteeBond, guaranteeOf, isNeutral, lastDeedTurn, napOf, noteDiplomacy,
+  overlordIdOf, proposalGate, pushPending, pushProposal, regardOf, removePair,
 } from './relations.js';
 
 export const ALLIANCE = 'ALLIANCE';
@@ -117,6 +117,8 @@ export function allianceAppeal(world, evaluator, other, turn = world.turn ?? 0) 
   }
   // Vassalın dış siyaseti efendisinindir.
   if (DIP_AI.vassals && (isVassal(world, evaluator, turn) || isVassal(world, other, turn))) return -Infinity;
+  // Tarafsız devlet ittifak kurmaz (TASARIM §21).
+  if (isNeutral(evaluator) || isNeutral(other)) return -Infinity;
 
   let score = 0;
   // Ortak dusman: ikimizin de savasta oldugu ulke.
@@ -180,6 +182,8 @@ export function allianceBlockers(world, evaluator, proposer, turn = world.turn ?
   if (evaluator.rivalId === proposer.id || proposer.rivalId === evaluator.id) out.push('Rivals never ally');
   if (alliesOf(proposer).length >= MAX_ALLIES) out.push(`We already have ${MAX_ALLIES} allies`);
   if (alliesOf(evaluator).length >= MAX_ALLIES) out.push(`They already have ${MAX_ALLIES} allies`);
+  if (isNeutral(proposer)) out.push('We are neutral: renounce neutrality first');
+  if (isNeutral(evaluator)) out.push('They are neutral: they ally with no one');
   if (DIP_AI.alliances) {
     const infamy = proposer.infamy ?? 0;
     if (infamy > ALLIANCE_RULES.BREAK_INFAMY) {
@@ -342,6 +346,19 @@ export function breakAllianceBy(game, me, partnerId, { ai = false, cause = null 
 }
 
 /**
+ * Yıkılan ortak oyuncunun ittifak ve pakt yerini boşaltır. YZ'ninkini çeyreklik
+ * tarama ve süre zaten çözer; oyuncuyu tarama atlar, ekran da ölüyü göstermez:
+ * yer sonsuza dek dolu kalıyordu. Haftalık süpürme eski kayıtları da açar.
+ */
+function freeDeadSeats(world, playerId) {
+  for (const t of [...treatiesOf(world.nations[playerId])]) {
+    if ((t.type === ALLIANCE || t.type === 'NAP') && !world.nations[t.partner]?.alive) {
+      removePair(world, playerId, t.partner, t.type);
+    }
+  }
+}
+
+/**
  * YZ-YZ ittifak taramasi. Ceyrekte bir; deterministik sira (id artan).
  * Ittifak bozma: sohreti tasan, rakiplesen ya da iliskisi −25'in altina
  * dusen ortak birakilir (hep sebeple). Kurma: en cazip karsilikli aday;
@@ -351,6 +368,7 @@ export function breakAllianceBy(game, me, partnerId, { ai = false, cause = null 
 export function reviewAlliances(game) {
   const world = game.world;
   const turn = game.turns.turn ?? 0;
+  freeDeadSeats(world, game.turns.playerNation);
   if (turn % REVIEW_EVERY !== 0) return;
   const player = game.turns.playerNation;
 

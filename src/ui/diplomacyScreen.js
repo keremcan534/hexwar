@@ -26,8 +26,20 @@ import {
   recallEnvoyFrom, renewNap, resolvePending, revokeGuarantee, sendEnvoy,
 } from '../game/pacts.js';
 import { annexCost, declareIndependence } from '../game/vassals.js';
+import {
+  cancelTradePact, proposeTradePact, renewTradePact, requestAccess, returnAccess, revokeAccess, startArms, startSubsidy,
+  stopArms, stopSubsidy,
+} from '../game/accords.js';
+import { startFunding, startPropaganda, stopCovert } from '../game/intrigue.js';
+import { proposeExchange, proposeMinorityPact, renounceMinorityPact } from '../game/minorityPacts.js';
+import { buyProvince, declareNeutrality, issueSubmission, renounceNeutrality } from '../game/sovereignty.js';
+import { mediateWar } from '../game/statecraft.js';
+import { verdictSentence } from '../game/alliances.js';
 import { proposeUnion } from '../game/unification.js';
-import { ALLIANCE_RULES, AUTONOMY, ENVOY, GUARANTEE } from '../game/dipDefs.js';
+import {
+  ACCESS, ALLIANCE_RULES, ARMS_AID, AUTONOMY, ENVOY, EXCHANGE, FUNDING, GUARANTEE, MEDIATION, MINORITY, NEUTRALITY,
+  PROPAGANDA, SUBMISSION, SUBSIDY, TRADE_PACT,
+} from '../game/dipDefs.js';
 import { characterLine, techStanding } from '../game/identity.js';
 import { chronicleYear, memoryOf } from '../game/chronicle.js';
 import { RESOURCES, RESOURCE_IDS } from '../game/econ/defs.js';
@@ -190,6 +202,9 @@ function commitmentsPanel(screens, world, view) {
   const SECTION_ART = {
     Allies: 'alliance', Vassals: 'vassal', 'Guarantees we give': 'guarantee', 'Guaranteed by': 'guarantee',
     Pacts: 'pact', 'Casus belli': 'demand', Overlord: 'vassal',
+    'Our stance': 'neutrality', 'Trade treaties': 'trade', Subsidies: 'subsidy', 'Subsidised by': 'subsidy', Arms: 'arms',
+    'Armed by': 'arms', 'Military access': 'access', 'Access we give': 'access', 'Minority treaties': 'minority',
+    'Covert work': 'funding',
   };
   const section = (title, rows) => {
     const art = SECTION_ART[title];
@@ -209,6 +224,31 @@ function commitmentsPanel(screens, world, view) {
   section('Casus belli', c.cbs.map((cb) => `<div class="dip-crow"><button type="button" class="dip-cname" data-nation="${cb.id}">${esc(cb.name)}</button><small>${esc(cb.province)} · ${cb.left}w</small><button type="button" class="k-btn sm danger${screens.warConfirm === cb.id ? ' confirming' : ''}" data-war="${cb.id}"${tip(`Declare war on ${cb.name}\nTheir refused demand is our [[casusbelli|casus belli]]: a free, justified war for ${cb.province}. If we let it lapse, we have backed down (prestige −5).${screens.warConfirm === cb.id ? '' : '\nClick twice to confirm.'}`)}>${screens.warConfirm === cb.id ? 'Confirm war?' : 'Declare · free'}</button></div>`));
   section('Envoys', c.envoys.map((e) => `<div class="dip-crow"><button type="button" class="dip-cname" data-nation="${e.id}">${esc(e.name)}</button><small>at their court: ${fmt(e.standing, 0)} of +${e.cap}</small><button type="button" class="k-btn sm" data-dip-act="recall" data-dip-arg="${e.id}"${tip(`Recall our envoy from ${e.name}\nFree. What was gained fades slowly (half-life about 69 weeks).`)}>Recall</button></div>`));
   if (c.overlord) section('Overlord', [`<div class="dip-crow"><button type="button" class="dip-cname" data-nation="${c.overlord.id}">${esc(c.overlord.name)}</button><small>our foreign policy is theirs</small></div>`]);
+  // §21 satırları: her satır adı, durumu ve tek düğmesi (iç içe liste yok).
+  const sc = c.statecraft;
+  if (sc) {
+    const name = (row) => `<button type="button" class="dip-cname" data-nation="${row.id}">${esc(row.name)}</button>`;
+    const btn = (act, arg, label, tipText, { danger = false, key = null } = {}) => {
+      const confirming = key && screens.dipConfirm === key;
+      return `<button type="button" class="k-btn sm${danger ? ' danger' : ''}${confirming ? ' confirming' : ''}" data-dip-act="${act}" data-dip-arg="${esc(arg)}"${tip(tipText)}>${esc(confirming ? 'Confirm?' : label)}</button>`;
+    };
+    const row = (r, button = '') => `<div class="dip-crow">${name(r)}<small>${esc(r.text)}</small>${button}</div>`;
+    const n = sc.neutrality;
+    section('Our stance', [`<div class="dip-crow"><b class="dip-cname">${n.neutral ? 'Neutral' : 'Free to ally'}</b><small>${n.neutral ? 'no alliances, no wars of our own' : 'alliances and wars are open to us'}</small>${n.neutral
+      ? btn('neutral-end', screens.me?.id ?? -1, 'Renounce', `Renounce neutrality\nPrestige −${n.leavePrestige}; we may not declare it again for two years.`, { key: 'neutral-end' })
+      : `<button type="button" class="k-btn sm" data-dip-act="neutral" data-dip-arg="${screens.me?.id ?? -1}"${n.blockers.length ? ` disabled${tip(`Declare neutrality\n${n.blockers.join('\n')}`)}` : tip(`Declare neutrality · ${n.cost} PP\nNo alliances, no guarantees, no wars of our own. Whoever attacks us pays +${NEUTRALITY.VIOLATION} infamy and our people rally; our exports draw buyers (+${Math.round(NEUTRALITY.EXPORT * 100)}%).`)}>Declare</button>`}</div>`]);
+    section('Trade treaties', sc.trade.map((r) => row(r, btn('trade-end', r.id, 'End', `End the trade treaty with ${r.name}\nFree; they take it badly (−10).`, { key: `trade-end:${r.id}` }))));
+    section('Subsidies', sc.subsidies.map((r) => row(r, btn('subsidy-stop', r.id, 'Stop', `Stop the subsidy to ${r.name}\nFree.`))));
+    section('Subsidised by', sc.subsidisedBy.map((r) => row(r)));
+    section('Arms', sc.arms.map((r) => row(r, btn('arms-stop', r.id, 'Stop', `Stop our arms to ${r.name}\nFree.`))));
+    section('Armed by', sc.armedBy.map((r) => row(r)));
+    section('Military access', sc.accessHeld.map((r) => row(r, btn('access-return', r.id, 'Give up', `Give up our access through ${r.name}\nOur armies have ${ACCESS.GRACE} weeks to leave.`))));
+    section('Access we give', sc.accessGiven.map((r) => row(r, btn('access-revoke', r.id, 'Revoke', `Revoke ${r.name}'s access\nTheir armies have ${ACCESS.GRACE} weeks to leave; they take it badly (−10).`, { danger: true, key: `access-revoke:${r.id}` }))));
+    section('Minority treaties', sc.minority.map((r) => row(r, btn('minority-end', `${r.id}:${r.culture}`, r.role === 'host' ? 'Renounce' : 'End',
+      r.role === 'host' ? `Renounce the minority treaty with ${r.name}\nThey take it as betrayal (−40) and hold a cause for war against us for a year.` : `End the minority treaty with ${r.name}\nThey take it badly (−15).`,
+      { danger: r.role === 'host', key: `minority-end:${r.id}:${r.culture}` }))));
+    section('Covert work', sc.covert.map((r) => row(r, btn(r.type === 'FUNDING' ? 'fund-stop' : 'stir-stop', r.id, 'Recall', `Recall our agents from ${r.name}\nFree; nothing is exposed.`))));
+  }
   return sections.length ? sections.join('') : '<p class="empty" data-vig="accord">No commitments. Envoys, pacts and guarantees appear here.</p>';
 }
 
@@ -293,6 +333,7 @@ export function renderDiplomacyScreen(screens, me) {
     view.upkeepParts.guarantees ? `${view.upkeepParts.guarantees} guarantee${view.upkeepParts.guarantees === 1 ? '' : 's'}` : '',
     view.upkeepParts.pacts ? `${view.upkeepParts.pacts} pact${view.upkeepParts.pacts === 1 ? '' : 's'}` : '',
     view.upkeepParts.envoys ? `${view.upkeepParts.envoys} envoy${view.upkeepParts.envoys === 1 ? '' : 's'}` : '',
+    view.upkeepParts.covert ? `${view.upkeepParts.covert} agent${view.upkeepParts.covert === 1 ? '' : 's'}` : '',
   ].filter(Boolean).join(' · ') || 'nothing pledged';
   const kpis = kitKpiRow([
     // Kötü şöhret ve savaş üst çubuğun resimleriyle: aynı sayı iki resimle iki ayrı sayı sanılır.
@@ -410,6 +451,10 @@ function commitmentLines(c) {
     line('Allies', c.allies), line('Vassals', c.vassals), line('Guarantees', c.guaranteesGiven),
     line('Guaranteed by', c.guaranteesHeld), line('Pacts', c.pacts), line('Casus belli', c.cbs),
     line('Envoys', c.envoys), c.overlord ? line('Overlord', [c.overlord]) : '',
+    line('Trade', c.statecraft?.trade), line('Subsidies', c.statecraft?.subsidies), line('Arms', c.statecraft?.arms),
+    line('Access', c.statecraft?.accessHeld), line('Minorities', c.statecraft?.minority), line('Agents', c.statecraft?.covert),
+    // Duruş her zaman yazılır: tarafsızlık düğmesi açılan listededir.
+    line('Stance', [{ name: c.statecraft?.neutrality?.neutral ? 'Neutral' : 'Free to ally' }]),
   ].filter(Boolean);
 }
 
@@ -449,7 +494,7 @@ function deskStrip(screens, me, target, row) {
         </dl>
         <button type="button" class="k-btn sm dip-strip-open" data-nation="${target.id}"${tip(`Open the dossier of ${target.name}\nHow they regard us and why, their profile and record.`)}>Dossier</button>
       </div>
-      ${dossierActions(ctx, { maxDemands: 1 })}
+      ${dossierActions(ctx, { maxDemands: 1, strip: true })}
     </section>`;
 }
 
@@ -578,6 +623,21 @@ function statusChips({ me, target, view, turn, war, crisis, truce, vassal, overl
   if (target.rivalId === me.id) out.push(chip('c-rival', 'Sees us as rival'));
   if ((me.embargoes ?? []).includes(target.id)) out.push(chip('c-war', 'Embargoed'));
   else if ((target.embargoes ?? []).includes(me.id)) out.push(chip('c-war', 'Embargoes us'));
+  // §21: antlaşmalar, yardım, geçiş, gizli iş, tarafsızlık.
+  const sc = view.statecraft;
+  if (sc) {
+    const a = sc.accords;
+    if (sc.neutral) out.push(chip('c-truce', 'Neutral', `Neutral\n${target.name} allies with no one and opens no war of its own; attacking them costs +${NEUTRALITY.VIOLATION} infamy.`));
+    if (a.trade.pact) out.push(chip('c-ally', 'Trade treaty', 'Trade treaty\nEach favours the other\'s goods; either may sell the other all its surplus.'));
+    if (a.subsidy.active) out.push(chip('c-info', 'We subsidise'));
+    if (a.subsidy.theirs) out.push(chip('c-ally', 'Subsidises us'));
+    if (a.arms.active) out.push(chip('c-info', a.arms.active.mode === 'sell' ? 'Buys our arms' : 'Our arms'));
+    if (a.arms.theirs) out.push(chip('c-ally', a.arms.theirs.mode === 'sell' ? 'Sells us arms' : 'Arms us'));
+    if (a.access.held) out.push(chip('c-info', 'Our access'));
+    if (a.access.given) out.push(chip('c-info', 'Has our access'));
+    if (sc.minority.pacts.some((p) => p.active)) out.push(chip('c-ally', 'Minority treaty'));
+    if (sc.intrigue.funding.active || sc.intrigue.propaganda.active) out.push(chip('c-rival', 'Our agents', 'Our agents\nThey do not know. Each quarter there is a chance they are exposed.'));
+  }
   return out.join('');
 }
 
@@ -613,7 +673,7 @@ function dossierHead(ctx) {
  * yakınlaşma (elçi, ittifak, pakt, garanti, birlik, barış), sağda baskı
  * (rakip, ambargo, talep, savaş). Aynı eylem her ülkede aynı yerde durur.
  */
-function dossierActions({ screens, world, me, target, view, war, talksIn, vassal, overlord, allied }, { maxDemands = Infinity } = {}) {
+function dossierActions({ screens, world, me, target, view, war, talksIn, vassal, overlord, allied }, { maxDemands = Infinity, strip = false } = {}) {
   // Her kutu siyasi gücümüzü bilir: güç yetmezliği kısa yazılır (actTile).
   const tile = (spec) => actTile({ power: me.power ?? 0, ...spec });
   const v = view.verdicts;
@@ -772,11 +832,234 @@ function dossierActions({ screens, world, me, target, view, war, talksIn, vassal
       tipText: `Free: a war of independence against ${target.name}, no calls to arms. Our autonomy is ${Math.round(view.ourAutonomy.value)}.`,
     }));
   }
+  const more = statecraftTiles({ screens, world, me, target, view, war, vassal, overlord, allied }, tile, { maxDemands });
+  // Masa şeridi sabit boyludur (1366×768'de iki satır): ikinci kat tek kutuda özetlenir,
+  // tamamı dosyada. Dört satıra çıkan şerit sağ sütunun kartlarını kırpıyordu.
+  if (strip && (more.aid.length || more.covert.length)) {
+    const open = [...more.aid, ...more.covert].filter((html) => !/\sdisabled[\s>]/.test(html.slice(0, html.indexOf('>') + 1))).length;
+    pressure.push(tile({
+      attrs: ` data-nation="${target.id}"`, icon: diplomacyArt('trade', 'sm'), label: 'More actions', cost: `${open} open`,
+      note: 'trade, aid, intrigue, land',
+      tipText: `Open the dossier of ${target.name}\nTrade treaty, subsidy, arms, access, mediation, minority treaties, covert work, submission and purchase.`,
+    }));
+    more.aid.length = 0;
+    more.covert.length = 0;
+  }
+  const second = more.aid.length || more.covert.length
+    ? `<div class="dsr-acts-h dsr-acts-h2"><h3 class="dsr-h"><span>Trade &amp; aid</span></h3><h3 class="dsr-h"><span>Intrigue &amp; land</span></h3></div>
+      <div class="dsr-acts"><div class="dsr-col">${more.aid.join('')}</div><div class="dsr-col">${more.covert.join('')}</div></div>`
+    : '';
   return `<section class="dsr-sec dsr-dip">
       <div class="dsr-acts-h"><h3 class="dsr-h"><span>Accord</span></h3><h3 class="dsr-h"><span>Pressure</span></h3></div>
       <div class="dsr-acts"><div class="dsr-col">${accord.join('')}</div><div class="dsr-col">${pressure.join('')}</div></div>
+      ${second}
     </section>`;
 }
+
+/** §21 hükmünün kutudaki hâli ({accept, sum, threshold, parts}). */
+function scVerdict(verdict, blockers, yes) {
+  const sentence = verdictSentence({ ...verdict, blockers: [] }, { yes: 'They would agree', no: 'They would refuse' });
+  return verdictOf({ ...verdict, sentence }, blockers, yes);
+}
+
+const pct = (v) => `${(v * 100).toFixed(1)}%`;
+
+/**
+ * YENİ SEÇENEKLER (TASARIM §21) — ikinci kat: solda ticaret ve yardım (ticaret
+ * antlaşması, sübvansiyon, silah, geçiş, arabuluculuk, azınlık, mübadele),
+ * sağda gizli iş ve toprak (parti parası, propaganda, boyun eğme, satın alma).
+ * Yalnız anlamlı olan kutu çıkar: dosya ülkeden ülkeye kısa kalır.
+ */
+function statecraftTiles({ screens, target, view, war, vassal, overlord, allied }, tile, { maxDemands = Infinity } = {}) {
+  const sc = view.statecraft;
+  const id = target.id;
+  const aid = [];
+  const covert = [];
+  if (!sc) return { aid, covert };
+  const armed = (key) => screens.dipConfirm === key;
+  const a = sc.accords;
+  // Ticaret antlaşması: imzala / yenile / bitir.
+  if (!war) {
+    const t = a.trade;
+    const gain = `They need what we sell: about ${t.gain.sell.toFixed(1)} IC a week; they sell what we lack: about ${t.gain.buy.toFixed(1)} IC a week.`;
+    if (t.pact) {
+      const renewable = t.pact.left <= TRADE_PACT.RENEW_WINDOW;
+      aid.push(renewable
+        ? tile({
+          act: 'trade-renew', arg: id, icon: diplomacyArt('trade', 'sm'), label: 'Renew trade treaty', cost: `${t.cost} PP`, note: 'five more years',
+          ...scVerdict(t.verdict, t.blockers, 'renews'), tipText: `Five more years of preferred trade.\n${gain}`,
+        })
+        : tile({
+          act: 'trade-end', arg: id, icon: diplomacyArt('trade', 'sm'), label: 'End trade treaty', cost: 'free',
+          note: `${Math.ceil(t.pact.left / 52)}y left`, twoClick: true, confirming: armed(`trade-end:${id}`), confirmLabel: 'Confirm: end treaty?',
+          tipText: `Free; ${target.name} −10. Their goods lose their place in our market and our surplus beyond the trade law closes to them.\n${gain}`,
+        }));
+    } else if (!vassal && !overlord) {
+      aid.push(tile({
+        act: 'trade', arg: id, icon: diplomacyArt('trade', 'sm'), label: 'Trade treaty', cost: `${t.cost} PP`, note: 'goods first, surplus open',
+        tone: 'pos', ...scVerdict(t.verdict, t.blockers, 'signs'),
+        tipText: `Five years: each favours the other's goods (×${TRADE_PACT.PREFERENCE}) and may sell the other all its surplus, whatever its trade law.\n${gain}`,
+      }));
+    }
+  }
+  // Sübvansiyon.
+  const sub = a.subsidy;
+  if (sub.active) {
+    aid.push(tile({
+      act: 'subsidy-stop', arg: id, icon: diplomacyArt('subsidy', 'sm'), label: 'Stop subsidy', cost: 'free', note: `≈${sub.amount.toFixed(1)} IC/wk`,
+      tipText: `Free. Stopping while they are under threat costs ${target.name}'s goodwill (−10).`,
+    }));
+  } else if (!war && !vassal && !overlord) {
+    aid.push(tile({
+      act: 'subsidy', arg: id, icon: diplomacyArt('subsidy', 'sm'), label: 'Subsidise', cost: `${Math.round(SUBSIDY.SHARE * 100)}% output`,
+      note: `≈${sub.amount.toFixed(1)} IC/wk`, tone: 'pos', blockers: sub.blockers,
+      tipText: `Each week ${Math.round(SUBSIDY.SHARE * 100)}% of our output goes to their development fund as a bill (${SUBSIDY.COST} PP to open). They warm to us by +${SUBSIDY.RATE} a week, up to +${SUBSIDY.CAP}.`,
+    }));
+  }
+  // Silah yardımı: ödünç ya da satış.
+  const arms = a.arms;
+  const flowText = arms.flow.value > 0 ? `≈${arms.flow.value.toFixed(0)} IC/wk` : 'no surplus now';
+  if (arms.active) {
+    aid.push(tile({
+      act: 'arms-stop', arg: id, icon: diplomacyArt('arms', 'sm'), label: 'Stop arms', cost: 'free',
+      note: `${arms.active.mode === 'sell' ? 'sale' : 'lend'} · ≈${arms.active.last.toFixed(0)} IC/wk`,
+      tipText: 'Free. Stopping while they fight costs their goodwill (−10).',
+    }));
+  } else if (!war) {
+    if (arms.blockers.length) {
+      aid.push(tile({ icon: diplomacyArt('arms', 'sm'), label: 'Arms aid', title: 'Lend or sell arms', blockers: arms.blockers }));
+    } else {
+      const base = `Each week a quarter of what our depot holds above our own army's needs (${flowText} now) goes to their depot, until their depot is full.`;
+      aid.push(tile({
+        act: 'arms-lend', arg: id, icon: diplomacyArt('arms', 'sm'), label: 'Lend arms', cost: 'free', note: flowText, tone: 'pos',
+        tipText: `${base} Free: they warm to us by +${ARMS_AID.RATE} a week, up to +${ARMS_AID.CAP}; their enemies remember it.`,
+      }));
+      aid.push(tile({
+        act: 'arms-sell', arg: id, icon: diplomacyArt('arms', 'sm'), label: 'Sell arms', cost: `they pay ${Math.round(ARMS_AID.PRICE * 100)}%`, note: flowText,
+        tipText: `${base} They pay ${Math.round(ARMS_AID.PRICE * 100)}% of its value from their development fund into ours.`,
+      }));
+    }
+  }
+  // Askerî geçiş.
+  const ac = a.access;
+  if (ac.held) {
+    aid.push(tile({
+      act: 'access-return', arg: id, icon: diplomacyArt('access', 'sm'), label: ac.held.revoked ? 'Access ending' : 'Give up access', cost: 'free',
+      note: ac.held.revoked ? `leave in ${ac.held.left}w` : `${Math.ceil(ac.held.left / 52)}y left`,
+      blockers: ac.held.revoked ? ['Our armies must leave their land'] : [],
+      tipText: `Free. Our armies have ${ACCESS.GRACE} weeks to leave their land.`,
+    }));
+  } else if (!war && !allied) {
+    aid.push(tile({
+      act: 'access', arg: id, icon: diplomacyArt('access', 'sm'), label: 'Request access', cost: `${ac.cost} PP`, note: 'march through their land',
+      ...scVerdict(ac.verdict, ac.blockers, 'grants'),
+      tipText: `Five years in which our armies may march through ${target.name} (not fight there). When it ends they have ${ACCESS.GRACE} weeks to leave.`,
+    }));
+  }
+  if (ac.given) {
+    aid.push(tile({
+      act: 'access-revoke', arg: id, icon: diplomacyArt('access', 'sm'), label: ac.given.revoked ? 'Their access ends' : 'Revoke their access', cost: 'free',
+      note: ac.given.revoked ? `${ac.given.left}w left` : `they leave in ${ACCESS.GRACE} wk`, blockers: ac.given.revoked ? ['Already revoked'] : [],
+      cls: 'danger', twoClick: true, confirming: armed(`access-revoke:${id}`), confirmLabel: 'Confirm: revoke?',
+      tipText: `Their armies have ${ACCESS.GRACE} weeks to leave our land. ${target.name} −10.`,
+    }));
+  }
+  // Arabuluculuk: hedefin savaşları (en çok iki).
+  for (const m of sc.mediation.slice(0, 2)) {
+    const both = m.target.accept && m.enemy.accept;
+    const refuser = !m.target.accept ? target.name : m.enemyName;
+    const why = `${target.name}: ${verdictSentence({ ...m.target, blockers: [] }, { yes: 'would make peace', no: 'would fight on' })}\n${m.enemyName}: ${verdictSentence({ ...m.enemy, blockers: [] }, { yes: 'would make peace', no: 'would fight on' })}`;
+    aid.push(tile({
+      act: 'mediate', arg: `${id}:${m.enemyId}`, icon: diplomacyArt('mediation', 'sm'), label: `Broker peace: ${m.enemyName}`, cost: `${m.cost} PP`,
+      note: 'a white peace', verdict: m.blockers.length ? null : { yes: both, text: both ? 'both agree' : 'refused' },
+      blockers: m.blockers.length ? m.blockers : both ? [] : [`${refuser} will not hear of peace`],
+      offNote: m.blockers.length ? null : `${refuser} refuses`,
+      tipText: `${target.name} and ${m.enemyName} weigh a white peace with our good offices. If both agree the war ends where it stands; we gain prestige +${MEDIATION.PRESTIGE} and both remember the service (+15).\n${why}`,
+    }));
+  }
+  // Azınlık antlaşması.
+  for (const p of sc.minority.pacts.slice(0, 2)) {
+    const key = `minority-end:${id}:${p.culture}`;
+    if (p.active) {
+      const host = p.role === 'host';
+      aid.push(tile({
+        act: 'minority-end', arg: `${id}:${p.culture}`, icon: diplomacyArt('minority', 'sm'), label: host ? 'Renounce minority treaty' : 'End minority treaty',
+        cost: 'free', note: host ? 'gives them a cause for war' : `the ${p.people}`, tone: host ? 'neg' : '', cls: host ? 'danger' : '',
+        twoClick: true, confirming: armed(key), confirmLabel: 'Confirm: renounce?',
+        tipText: host
+          ? `We break our pledge to protect the ${p.people}: ${target.name} −40 and a cause for war against us for ${MINORITY.CB_WEEKS} weeks.`
+          : 'We release them from their pledge to protect our people (−15).',
+      }));
+    } else {
+      aid.push(tile({
+        act: 'minority', arg: `${id}:${p.culture}`, icon: diplomacyArt('minority', 'sm'), label: `Minority treaty: ${p.people}`,
+        cost: `${sc.minority.cost} PP`, note: p.role === 'host' ? 'we protect them' : 'they protect our people',
+        ...scVerdict(p.verdict, p.blockers, 'signs'),
+        tipText: `Ten years. ${p.role === 'host' ? `We do not expel, confine or forcibly assimilate the ${p.people}; ${target.name} does not champion their cause.` : `${target.name} does not expel, confine or forcibly assimilate our people; we do not champion their cause.`} Crises over them cool by half and their movement grows more slowly. Their movement: ${Math.round(p.progress)}%.`,
+      }));
+    }
+  }
+  // Nüfus mübadelesi.
+  const ex = sc.minority.exchange;
+  if (ex.possible && !war) {
+    aid.push(tile({
+      act: 'exchange', arg: id, icon: diplomacyArt('exchange', 'sm'), label: 'Exchange populations', cost: `${ex.cost} PP`,
+      note: `${pct(ex.theirsHere)} ↔ ${pct(ex.oursThere)}`, ...scVerdict(ex.verdict, ex.blockers, 'agrees'),
+      twoClick: true, confirming: armed(`exchange:${id}`), confirmLabel: 'Confirm: exchange?',
+      tipText: `Their people among us (${pct(ex.theirsHere)} of our population) go to them; ours among them (${pct(ex.oursThere)} of theirs) come home. ${Math.round(EXCHANGE.LOSS * 100)}% die on the road; stability −${Math.round(EXCHANGE.STABILITY * 100)} for a year on both sides.`,
+    }));
+  }
+  // --- Gizli iş ve toprak ---
+  const it = sc.intrigue;
+  if (it.funding.active) {
+    covert.push(tile({
+      act: 'fund-stop', arg: id, icon: diplomacyArt('funding', 'sm'), label: 'Recall agents', cost: 'free', note: `funding the ${it.funding.partyName}`,
+      tipText: `Free. ${FUNDING.UPKEEP} political power a week saved; nothing is exposed.`,
+    }));
+  } else if (it.funding.party) {
+    covert.push(tile({
+      act: 'fund', arg: id, icon: diplomacyArt('funding', 'sm'), label: `Fund the ${it.funding.partyName}`, cost: `${FUNDING.UPKEEP} PP/wk`,
+      note: `+${FUNDING.PULL} support · ${Math.round(it.exposeChance * 100)}% risk`, blockers: it.funding.blockers,
+      tipText: `In secret: their support target rises by ${FUNDING.PULL} points (now ${Math.round(it.funding.support)}%). Each quarter there is a ${Math.round(it.exposeChance * 100)}% chance our agents are exposed: ${target.name} −40, infamy +${FUNDING.INFAMY}, no new work there for two years.`,
+    }));
+  }
+  if (it.propaganda.active) {
+    covert.push(tile({
+      act: 'stir-stop', arg: id, icon: diplomacyArt('propaganda', 'sm'), label: 'Recall agitators', cost: 'free', note: `the ${it.propaganda.peopleName}`,
+      tipText: 'Free.',
+    }));
+  } else if (it.propaganda.people != null) {
+    covert.push(tile({
+      act: 'stir', arg: id, icon: diplomacyArt('propaganda', 'sm'), label: `Stir our ${it.propaganda.peopleName}`, cost: `${PROPAGANDA.UPKEEP} PP/wk`,
+      note: `movement ×${PROPAGANDA.GROWTH}`, tone: 'warn', blockers: it.propaganda.blockers,
+      tipText: `In secret: our people's movement in ${target.name} (now ${Math.round(it.propaganda.progress)}%) grows ${PROPAGANDA.GROWTH}× as fast and crises over them flare. +${PROPAGANDA.INFAMY} infamy a quarter; a ${Math.round(PROPAGANDA.EXPOSE * 100)}% chance each quarter of exposure (${target.name} −40).`,
+    }));
+  }
+  const sv = sc.sovereignty;
+  if (!war && !vassal && !overlord && !allied && !sv.submission.blockers.some((b) => /neighbour/.test(b))) {
+    const v = { ...sv.submission.verdict, accept: sv.submission.verdict.yield };
+    covert.push(tile({
+      act: 'submit', arg: id, icon: diplomacyArt('submission', 'sm'), label: 'Demand submission', cost: `${sv.submission.cost} PP · +${sv.submission.infamy} infamy`,
+      verdict: sv.submission.blockers.length ? null : { yes: v.accept, text: v.accept ? 'submits' : 'refuses' },
+      blockers: sv.submission.blockers, cls: 'danger', twoClick: true, confirming: armed(`submit:${id}`), confirmLabel: 'Confirm: demand?',
+      tipText: `"Become our vassal or war." ${verdictSentence({ ...v, blockers: [] }, { yes: 'They would submit', no: 'They would refuse' })}. If they refuse we hold a free cause for war for ${SUBMISSION.CB_WEEKS} weeks.`,
+    }));
+  }
+  if (!war && !vassal && !overlord) {
+    for (const p of sv.purchases.slice(0, Math.min(2, maxDemands))) {
+      covert.push(tile({
+        act: 'buy', arg: `${id}:${p.provinceId}`, icon: diplomacyArt('purchase', 'sm'), label: `Buy ${p.name}`, cost: `${p.price} IC`,
+        verdict: p.blockers.length ? null : { yes: p.verdict.accept, text: p.verdict.accept ? 'sells' : 'refuses' },
+        blockers: p.blockers.length ? p.blockers : p.verdict.accept ? [] : [verdictSentence({ ...p.verdict, blockers: [] }, { yes: 'They would sell', no: 'They would not sell' })],
+        offNote: p.blockers.length ? null : `${p.verdict.sum.toFixed(1)} of 0 needed`,
+        twoClick: true, confirming: armed(`buy:${id}:${p.provinceId}`), confirmLabel: `Confirm: ${p.price} IC?`,
+        tipText: `${p.name} and its people become ours for ${p.price} IC from our development fund: two years of its output${p.right ? '; it is ours by right' : ''}. A quarter of a conquest's infamy, no war.`,
+      }));
+    }
+  }
+  return { aid, covert };
+}
+
 
 /** Görünür neden satırı en çok bu kadar; fazlası tek satırda toplanır. */
 const SHOWN_PARTS = 4;
@@ -970,6 +1253,70 @@ function act(screens, kind, arg) {
     case 'independence': {
       if (!confirmFirst(screens, `indep:${id}`)) return;
       if (!declareIndependence(game, me)) report(game, { ok: false }, 'Independence');
+      break;
+    }
+    // §21 seçenekleri (TASARIM §21): ticaret, sübvansiyon, silah, geçiş, arabuluculuk,
+    // halk antlaşmaları, gizli iş, boyun eğme, satın alma, tarafsızlık.
+    case 'trade': report(game, proposeTradePact(game, me, id), `Trade treaty with ${target?.name}`); break;
+    case 'trade-renew': report(game, renewTradePact(game, me, id), `Trade treaty with ${target?.name}`); break;
+    case 'trade-end': {
+      if (!confirmFirst(screens, `trade-end:${id}`)) return;
+      cancelTradePact(game, me, id);
+      break;
+    }
+    case 'subsidy': report(game, startSubsidy(game, me, id), 'Subsidy'); break;
+    case 'subsidy-stop': stopSubsidy(game, me, id); break;
+    case 'arms-lend': report(game, startArms(game, me, id, 'lend'), 'Arms'); break;
+    case 'arms-sell': report(game, startArms(game, me, id, 'sell'), 'Arms'); break;
+    case 'arms-stop': stopArms(game, me, id); break;
+    case 'access': report(game, requestAccess(game, me, id), 'Military access'); break;
+    case 'access-return': returnAccess(game, me, id); break;
+    case 'access-revoke': {
+      if (!confirmFirst(screens, `access-revoke:${id}`)) return;
+      revokeAccess(game, me, id);
+      break;
+    }
+    case 'mediate': {
+      const [first, second] = String(arg).split(':').map(Number);
+      report(game, mediateWar(game, me, first, second), 'Mediation');
+      break;
+    }
+    case 'minority': {
+      const [nationId, culture] = String(arg).split(':').map(Number);
+      report(game, proposeMinorityPact(game, me, nationId, culture), 'Minority treaty');
+      break;
+    }
+    case 'minority-end': {
+      if (!confirmFirst(screens, `minority-end:${arg}`)) return;
+      const [nationId, culture] = String(arg).split(':').map(Number);
+      renounceMinorityPact(game, me, nationId, culture);
+      break;
+    }
+    case 'exchange': {
+      if (!confirmFirst(screens, `exchange:${id}`)) return;
+      report(game, proposeExchange(game, me, id), 'Population exchange');
+      break;
+    }
+    case 'fund': report(game, startFunding(game, me, id), 'Funding'); break;
+    case 'fund-stop': stopCovert(game, me, id, 'FUNDING'); break;
+    case 'stir': report(game, startPropaganda(game, me, id), 'Agitation'); break;
+    case 'stir-stop': stopCovert(game, me, id, 'PROPAGANDA'); break;
+    case 'submit': {
+      if (!confirmFirst(screens, `submit:${id}`)) return;
+      if (!issueSubmission(game, me, id)) report(game, { ok: false }, 'Demand');
+      break;
+    }
+    case 'buy': {
+      if (!confirmFirst(screens, `buy:${arg}`)) return;
+      const [nationId, provinceId] = String(arg).split(':').map(Number);
+      report(game, buyProvince(game, me, nationId, provinceId), 'Purchase');
+      game.emit?.('economy', me.id);
+      break;
+    }
+    case 'neutral': report(game, declareNeutrality(game, me), 'Neutrality'); break;
+    case 'neutral-end': {
+      if (!confirmFirst(screens, 'neutral-end')) return;
+      report(game, renounceNeutrality(game, me), 'Neutrality');
       break;
     }
     case 'tile': {
