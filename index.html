@@ -269,7 +269,8 @@
   </div>
 
   <!-- Pencerenin perdesi: arkadaki harita tıklama almaz. Renk satır içinde,
-       çünkü tema çevirisi stil dosyasındaki koyu perdeyi açık renge döndürürdü. -->
+       çünkü tema çevirisi stil dosyasındaki koyu perdeyi açık renge döndürürdü.
+       Ana menünün üstünde perde saydamdır (settings.css "ANA MENÜNÜN ÜSTÜNDE"). -->
   <div class="opt-scrim" id="opt-scrim" style="background: rgba(4, 7, 9, 0.6)" aria-hidden="true"></div>
   <!-- AYARLAR PENCERESİ. Sekmeleri ve satırları ui/settingsPanel.js kurar, stili
        src/settings.css. #save-info #settings'in DOĞRUDAN çocuğu kalmalı: ses,
@@ -350,24 +351,24 @@
 
   <!-- ANA MENÜ — sinematik açılış (Kerem 2026-11-15: "muazzam bir ana menü,
        yapılabileceğinin en iyisi"). Kurgu Victoria/Total War açılışlarıdır:
-       sahne tam ekran ve CANLI (menuMotion), oyunun kimliği ve bütün
-       seçenekler SOLDA tek sütunda, sahnenin aksiyonu sağda açık kalır.
-       Eski kurgu (amblem ortada, ikon şeridi solda, tek düğme altta) sahnenin
-       en canlı yerini kapatıyor, seçenekleri adsız ikonlara saklıyordu.
-       Alt görünümler (kurulum, ayarlar, künye) sütunun yanında büyük bir
-       levhada açılır; kurulumda dünyanın canlı önizlemesi vardır
-       (ui/menuPreviewWorker.js). Stil: src/menu.css. -->
-  <section class="menu hidden" id="menu" data-theme="bombardment" aria-hidden="true" aria-label="Main menu">
-    <img class="menu-art" id="menu-art" src="assets/menu/ideology/conservative.webp" alt="" decoding="async" />    <!-- Arka plan YALNIZ fotoğraftır (Kerem: "animasyonlu arka plan
-         istemiyorum"): canlı katman, sis ve gren yok. Perde yalnız sütunun
-         altını koyultur. -->
-    <i class="menu-scrim" aria-hidden="true"></i>
+       sahne tam ekran, oyunun kimliği ve bütün seçenekler SOLDA tek sütunda,
+       sahnenin aksiyonu sağda açık kalır. Eski kurgu (amblem ortada, ikon
+       şeridi solda, tek düğme altta) sahnenin en canlı yerini kapatıyor,
+       seçenekleri adsız ikonlara saklıyordu. Alt görünümler (kurulum, künye)
+       ortada büyük bir levhada açılır; kurulumda dünyanın canlı önizlemesi
+       vardır (ui/menuPreviewWorker.js). Stil: src/menu.css. -->
+  <section class="menu hidden" id="menu" data-theme="ideology-conservative" aria-hidden="true" aria-label="Main menu">
+    <!-- Arka plan YALNIZ resim ya da Blender videosudur (ui/menuScene.js):
+         canlı tuval, sis, gren ve karartma perdesi yok (Kerem 2026-11-29). Sütun
+         sahnenin üstünde deri levhayla okunur (menu.css .mm-column). -->
+    <img class="menu-art" id="menu-art" src="assets/menu/ideology/conservative.webp" alt="" decoding="async" />
 
     <div class="mm-column">
       <!-- Kimlik: amblem + çağ + başlık. Başlık tek yerden yazılır
-           (mainMenu.js GAME_TITLE). -->
+           (mainMenu.js GAME_TITLE). Arma pirince çevrilmiş hâliyle dosyadadır
+           (scripts/art/menu-scene-tones.py). -->
       <header class="mm-brand">
-        <img class="mm-logo" id="menu-logo" src="assets/menu/eye-mark.png" alt="" decoding="async" />
+        <img class="mm-logo" id="menu-logo" src="assets/menu/eye-mark-brass.webp" alt="" decoding="async" />
         <div class="mm-brand-text">
           <span class="mm-eyebrow">The Age of Steel · 1900</span>
           <h1 id="menu-title">Imperial Eye</h1>

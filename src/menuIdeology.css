@@ -21,7 +21,6 @@
   margin: 0;
   transition: opacity 0.3s ease;
 }
-#menu.drawer-open .mm-ideology { opacity: 0; pointer-events: none; }
 
 #menu .mm-flags { display: flex; gap: clamp(0px, 0.3vw, 6px); }
 
@@ -59,13 +58,16 @@
 #menu .mm-flag:focus,
 #menu .mm-flag:focus-visible { outline: none; }
 
-/* Seçili ideolojinin adı ve parolası: menünün öbür yazılarıyla aynı harf ve gölge. */
+/* Seçili ideolojinin adı ve parolası. Sahnenin parlak penceresi/göğü üstünde gölgeyle değil,
+   oyunun koyu yuva dokusuyla okunur (menu.css: kod efekti yok). */
 #menu .mm-ideology-name {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 3px;
-  margin: 0 clamp(6px, 0.8vw, 14px) 0 0;
+  margin: 0;
+  padding: 6px 14px 8px;
+  border-image: var(--sk-yuva);
   text-align: right;
 }
 #menu .mm-ideology-name b {
@@ -73,12 +75,10 @@
   font: 400 clamp(19px, 1.3vw, 24px)/1.05 var(--font-display);
   font-variant: small-caps;
   letter-spacing: 0.06em;
-  text-shadow: 0 1px 3px #000;
 }
 #menu .mm-ideology-name em {
   color: var(--mm-ink, #d9cdb2);
   font: italic clamp(13px, 0.85vw, 15px)/1.25 var(--font-display);
-  text-shadow: 0 1px 3px #000;
 }
 
 /* Açılış sahnesi: menünün giriş sırasına katılır (kimlik ve satırlardan sonra). */

@@ -105,8 +105,9 @@ function watch(art) {
 /**
  * Sahne değişince çağrılır (mainMenu.setScene). Videolu sahnede videoyu kurar ya da
  * sürdürür; yeni video öncekinin üstünde erir. Videosuz sahnede videolar durur ve gizlenir.
+ * Ton süzgeci uygulanmaz (Kerem 2026-11-29, kod efekti yok): video tonunu render'dan alır.
  * @param {HTMLImageElement} art #menu-art
- * @param {{video?: string, position?: string, filter?: string}} scene
+ * @param {{video?: string, position?: string}} scene
  */
 export function syncSceneVideo(art, scene) {
   if (!art) return;
@@ -139,7 +140,6 @@ export function syncSceneVideo(art, scene) {
   if (prev && prev.isConnected) prev.after(next);
   clearTimeout(next.retire);
   next.style.objectPosition = scene.position ?? '';
-  next.style.filter = scene.filter ?? '';
   front = next;
   if (next.getAttribute('src')?.endsWith(scene.video)) {
     // Hızlı geri dönüş (A→B→A): A hâlâ yüklü; yeniden yüklemeden öne alınır.

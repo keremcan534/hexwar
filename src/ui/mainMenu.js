@@ -1,19 +1,17 @@
 // Ana menü: oyunun açılış perdesi.
 //
-// Kurgu (bkz. styles.css "18. ANA MENU"): kimlik ÜSTTE ortada, amblem
-// MERKEZDE, tek birincil eylem ALTTA, seçenekler SOLDA dar bir ikon şeridinde.
-// Şerit fareyle üzerine gelince sağa açılıp adları gösterir; alt görünümler
-// (kurulum, ayarlar, künye) şeridin yanından açılan çekmeceye düşer.
-// Grand strategy açılışları gibi sahneli ve ağır, ama oyunun kendi dilinde:
-// koyu cam, pirinç saç teli çizgi, keskin köşe.
+// Kurgu (bkz. src/menu.css): sahne tam ekran, kimlik ve bütün seçenekler SOLDA
+// tek sütunda, Blender'da pişmiş deri levhanın üstünde; alt görünümler (kurulum,
+// künye) ortada büyük bir levhada açılır, ayarlar oyunun kendi ayar penceresidir.
 //
 // Fon resimleri ve müzik depoya konmuş varlıklardır (assets/menu, assets/music).
 // Projenin geri kalanı dokularını çalışma anında üretir (bkz. render/textures.js);
 // bu dosya o kuralın bilinçli istisnasıdır — mat resim oyuncunun gördüğü ilk şey
 // ve elle yapılmış bir kompozisyon.
 //
-// Perde durgun bir fotoğraftır (canlı katman ve sis 2026-11-15'te kalktı);
-// üstünde yalnız müzik çalar (bkz. menuMusic.js).
+// Perde durgun bir fotoğraf ya da Blender videosudur (ui/menuScene.js); kodla
+// çizilen hiçbir katman yok (canlı tuval ve sis 2026-11-15'te, karartma perdesi
+// ve ton süzgeçleri 2026-11-29'da kalktı). Üstünde yalnız müzik çalar (menuMusic.js).
 //
 // Menüde olmayan özelliğin düğmesi yoktur: "Continue" ancak oturumda yüklü
 // oyun varsa, "Load Game" ancak diskte kayıt varsa çıkar.
@@ -55,7 +53,7 @@ export const BUILD_LABEL = `v0.1.0 · save ${SAVE_VERSION}`;
  * Açılış sahneleri: dört ideolojinin Blender döngüleri (ui/menuIdeology.js IDEOLOGY_SCENES).
  * Arka planı sağ üstteki bayrak seçer, seçim hatırlanır (Kerem 2026-11-29, CoH2'nin taraf
  * seçicisi). Eski fotoğraf dönüşü ve harita masası buradan kalktı; dosyaları assets/menu'de
- * duruyor. Alanlar: src (poster), video, position, filter, theme, label, tagline.
+ * duruyor. Alanlar: src (poster), video, position, theme, label, tagline.
  *
  * Ortak kural: sahnelerin sol üçlüsü karanlıktır (menü sütunu orada), en parlak ışık sağ
  * ortada, sağ üst köşe sakin (seçici orada).
@@ -140,7 +138,6 @@ export class MainMenu {
     this.el = {
       root: $('menu'),
       art: $('menu-art'),
-      live: $('menu-live'),
       title: $('menu-title'),
       eyebrow: document.querySelector('.mm-eyebrow'),
       tagline: $('menu-tagline'),
@@ -204,9 +201,6 @@ export class MainMenu {
     };
 
     this.music = new MenuMusic();
-    // Arka plan yalnız fotoğraftır (Kerem 2026-11-15: "animasyonlu arka plan
-    // istemiyorum"): canlı katman (menuMotion.js) artık kurulmaz.
-    this.motion = null;
 
     // Kimlik ve künye markup'tan değil buradan gelir: ismi değiştirmek tek
     // sabiti değiştirmektir (bkz. GAME_TITLE).
@@ -251,11 +245,9 @@ export class MainMenu {
         art.style.animation = '';
       }
       art.style.objectPosition = scene.position;
-      art.style.filter = scene.filter;
     }
     syncSceneVideo(art, scene);
     // Metin sahneye bağlı: tek bir cümle sekiz resmin sekizinde birden durmuyor.
-    this.motion?.setScene(scene);
     if (tagline && scene.tagline) tagline.textContent = scene.tagline;
     // Müze künyesi: sahnenin adı ve sırası.
     if (this.el.sceneLabel) this.el.sceneLabel.textContent = scene.label;
@@ -335,7 +327,6 @@ export class MainMenu {
       chip.onclick = () => {
         setUiMotion(chip.dataset.motionChoice);
         this.syncMotionNote();
-        this.motion?.sync();
       };
     }
     if (el.exportSave) el.exportSave.onclick = () => this.exportSave();
@@ -571,12 +562,7 @@ export class MainMenu {
         ctx.fill();
       }
     }
-    // Atlas levhası: kenarlara doğru hafif karartma.
-    const vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.62);
-    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vignette.addColorStop(1, 'rgba(0, 0, 0, 0.38)');
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, W, H);
+    // Kenar karartması (vinyet) yok: önizleme haritanın kendisidir, çerçevesi yuvanın dokusu.
     el.previewStatus.textContent = '';
     el.previewStats.textContent = `${cols} × ${rows}${this.mapKind === 'earth' ? ' · Earth' : ''} · ${Math.round(data.land * 100)}% land`;
     canvas.classList.remove('is-fresh');
@@ -902,7 +888,6 @@ export class MainMenu {
     this.showView('actions');
     this.el.cta.focus();
     this.music.start();
-    this.motion?.start();
     this.syncMute();
     this.syncVolume();
   }
@@ -930,7 +915,6 @@ export class MainMenu {
     document.body.classList.remove('menu-open');
     // Kampanya başlıyor: menü müziği perdeyle birlikte söner.
     this.music.stop();
-    this.motion?.stop();
     // Perde kalkarken harita ölçüsü değişmiş olabilir: menü açıkken gelen
     // resize olayları haritaya ulaşmıyordu.
     this.game.renderer.resize();
