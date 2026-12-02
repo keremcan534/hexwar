@@ -1287,8 +1287,9 @@ export class Screens {
   }
 
   /**
-   * Fare gezinirken yalniz inceleme paneli ve vurgu degisir: butun ekrani
-   * her dugumde yeniden kurmak hover'i takiltili yapardi.
+   * SEÇİM: inceleme paneli ve vurgu değişir, ekran bütün yeniden kurulmaz. Seçimi
+   * tık, odak ve oklar yapar; fare üstünden geçmek yapmaz (Kerem 2026-11-29: sağdaki
+   * düğmeye giderken yoldaki düğümler incelemeyi değiştiriyordu).
    */
   inspectTech(me, techId) {
     if (!techId || this.tech.inspect === techId) return;
@@ -1296,6 +1297,8 @@ export class Screens {
     const panel = this.el.body.querySelector('[data-tech-inspector]');
     if (panel) {
       panel.innerHTML = techInspector(me, techId, this.techView);
+      // Yeni seçim baştan okunur: eskinin kaydırması düğmeleri yukarıda gizlerdi.
+      panel.scrollTop = 0;
       panel.classList.remove('is-swapping');
       void panel.offsetWidth;
       panel.classList.add('is-swapping');
@@ -1548,8 +1551,11 @@ export class Screens {
     const c = Math.max(0, rows[r].findIndex((t) => t.id === current));
     const go = (id) => {
       this.inspectTech(me, id);
-      this.el.body.querySelector(`.tech-node[data-tech="${CSS.escape(id)}"]`)
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const node = this.el.body.querySelector(`.tech-node[data-tech="${CSS.escape(id)}"]`);
+      node?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // Odak bir düğümdeyse seçimle yürür: haftalık tazeleme odağı eski düğüme geri
+      // verince (screens.restoreFocus) onfocus seçimi de oraya geri çekiyordu.
+      if (document.activeElement?.closest?.('.tech-node')) node?.focus({ preventScroll: true });
     };
     switch (event.code) {
       case 'ArrowRight':
@@ -1572,8 +1578,10 @@ export class Screens {
         // Odaktaki düğme kendi Enter'ını kullanır.
         // Yalnız ekranın İÇİNDEKİ odaklı denetim kendi Enter'ını kullanır:
         // fareyle tıklanan sekme düğmesi odakta kalınca Enter o düğmeyi
-        // çalıştırıp ekranı KAPATIYORDU.
-        if (event.target?.closest?.('#screen-body button, #screen-body input, #screen-body select')) return false;
+        // çalıştırıp ekranı KAPATIYORDU. Ağaç düğümü bunun dışındadır: tıkı
+        // yalnız seçer, tıklayıp Enter'a basan oyuncu araştırma bekler.
+        if (event.target?.closest?.('#screen-body button, #screen-body input, #screen-body select')
+          && !event.target.closest('.tech-node')) return false;
         researchNow(me, current);
         this.refresh();
         return true;
@@ -1635,18 +1643,25 @@ export class Screens {
     }
 
     for (const btn of this.el.body.querySelectorAll('[data-tech]')) {
-      // Tik hemen arastirir (kilitliyse yolunu kurar), shift+tik kuyruga
-      // ekler, sag tik kuyruktan cikarir: agacin uc fiili, ayri dugme yok.
+      // Tık SEÇER, araştırmayı incelemedeki düğme, Enter ya da çift tık başlatır
+      // (kilitliyse yolunu kurar). Tık araştırsaydı seçimi sabitleyen ağaçta bakmak
+      // araştırmayı değiştirirdi. Shift+tık kuyruğa ekler, sağ tık kuyruktan çıkarır.
       btn.onclick = (event) => {
-        if (event.shiftKey) queueResearch(me, btn.dataset.tech);
-        else researchNow(me, btn.dataset.tech);
+        this.inspectTech(me, btn.dataset.tech);
+        if (!event.shiftKey) return;
+        queueResearch(me, btn.dataset.tech);
+        this.refresh();
+      };
+      btn.ondblclick = (event) => {
+        if (event.shiftKey) return;
+        researchNow(me, btn.dataset.tech);
         this.refresh();
       };
       btn.oncontextmenu = (event) => {
         event.preventDefault();
+        this.inspectTech(me, btn.dataset.tech);
         if (dequeueResearch(me, btn.dataset.tech)) this.refresh();
       };
-      btn.onpointerenter = () => this.inspectTech(me, btn.dataset.tech);
       btn.onfocus = () => this.inspectTech(me, btn.dataset.tech);
     }
     // Haftalık tazeleme ağacı yeniden kurar: incelenen düğümün yolu yanık kalsın.
@@ -1657,12 +1672,9 @@ export class Screens {
         this.refresh();
       };
     }
-    for (const chip of this.el.body.querySelectorAll('[data-tech-inspect]')) {
-      chip.onpointerenter = () => this.inspectTech(me, chip.dataset.techInspect);
-    }
     const inspector = this.el.body.querySelector('[data-tech-inspector]');
     if (inspector) {
-      // Panelin icerigi fare gezindikce degisir: dugmeler tek tek degil
+      // Panelin icerigi secim degistikce yeniden yazilir: dugmeler tek tek degil
       // kaptan yakalanir.
       inspector.onclick = (event) => {
         const button = event.target.closest('[data-tech-now], [data-tech-queue], [data-tech-dequeue]');

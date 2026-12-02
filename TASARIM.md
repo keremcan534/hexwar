@@ -755,9 +755,13 @@ Hangi partinin yöneteceği devredilmez (§9: seçim, rota, taç).
 **Ekran (F1).** Yetenek ağacı penceresi: dört bölüm yan yana, partinin rengi bölümün şeridinde,
 hükûmetteki bölüm yanar, ötekiler uyur. Düğüm Codex'le üretilmiş emaye madalyon (bölümün partisi
 emayenin rengi; `scripts/art/emboss-icons.py PROGRAMME_ENAMEL`); hâl biçimden okunur: alınmış pirinç
-halka, alınabilir yeşil halka, yasalaşmış çift halka, uyuyan soluk + kesik kademe pulu. Tık bir
-kademe alır, üzerine gelmek sağdaki incelemeyi değiştirir (etki, kapılar, "Adopt"). Kısa pencerede
-(≤900 px) ikon ve satır küçülür: 1366×768'de sayfa kaydırmadan sığar.
+halka, alınabilir yeşil halka, yasalaşmış çift halka, uyuyan soluk + kesik kademe pulu. Tık düğümü
+seçer ve sağdaki inceleme (etki, kapılar, "Adopt") ona sabitlenir; kademeyi Adopt, Enter ya da çift
+tık alır. Üzerine gelmek incelemeyi değiştirmez, gecikmeli bilgi kartı açar; kart ağacın içinde
+kalır, incelemedeki Adopt'u örtmez (`data-tip-bounds`) (2026-11-29, Kerem: seçip sağdaki Adopt'a
+giderken yoldaki ikonlar incelemeyi değiştiriyordu; teknoloji ağacı aynı kuralla). Kısa pencerede
+(≤900 px) ikon ve satır küçülür: 1366×768'de sayfa kaydırmadan sığar; teknoloji incelemesinde plaka
+kısalır ve iki düğme yan yana durur, düğmeler ve etkiler kaydırmadan görünür.
 
 **Ölçüm** (`npm run audit:programme`). *Kaldıraç* (78×62, 3 tohum × 10 yıl barış, en kalabalık altı
 ulus zorla o partiyle; tam bölüm ↔ boş bölüm, eşik %5, her tohumda aynı yön): Muhafazakâr istikrar

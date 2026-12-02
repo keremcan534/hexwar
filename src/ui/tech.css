@@ -31,9 +31,29 @@
    pirinç zeminin üstünde çarpma karışımı sikkeyi kirletiyordu). */
 .tq .tech-node.is-locked .tech-node-art:has(> .tech-art) { opacity: 0.45; filter: grayscale(0.85) brightness(0.8); }
 .tq .tech-node.is-done .tech-node-art:has(> .tech-art) { mix-blend-mode: normal; opacity: 1; }
-.tq .tech-node:not(.is-locked):hover .tech-node-art:has(> .tech-art),
 .tq .tech-node.is-inspected .tech-node-art:has(> .tech-art) {
   filter: drop-shadow(0 0 6px rgba(241, 217, 156, 0.55)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+/* Üstünden geçmek seçim değildir: fare yalnız dokuyu açar (skin.css dugme-ustunde); halka,
+   ışık ve kalkış seçili düğümündür. Aynı görünselerdi sağdaki düğmeye giden imlecin yolundaki
+   düğümler seçilmiş gibi yanardı. */
+.tq .tech-node:hover:not(.is-inspected, .is-active, .is-queued, .is-path) { box-shadow: var(--sk-drop); }
+/* Düğmeler plakanın altında durur (technologyScreen.techInspector): ortak kuralın auto
+   payı boş alanı üstlerine koyup onları ve altlarındaki her şeyi dibe itiyordu. */
+.tech-inspector .tq-actions { margin-top: 0; }
+/* Alçak pencere: 1366×768'de inceleme 383 px. Düğmeler plakanın altına çıkınca etkiler
+   56 teknolojinin 56'sında kutunun dibinde kalıyordu (tık yalnız seçtiğinden beri asıl yol
+   "tıkla, etkiyi oku, düğmeye bas"). Plaka parti programındaki gibi kısalır, iki düğme
+   yan yana durur; kısayollar lejantta yazılı olduğundan düğmede tekrarlanmaz. */
+@media (max-height: 900px) {
+  .tech-inspector.tq-inspector { gap: 8px; padding: 10px 12px; }
+  .tech-inspector .tq-hero { height: 128px; }
+  .tech-inspector .tq-hero-art > .tech-art { width: 84px; height: 84px; margin-bottom: 30px; }
+  .tech-inspector .tq-hero-art > :is(.art, .sketch) { width: 72px; height: 72px; margin-bottom: 30px; }
+  .tech-inspector .tq-actions { flex-direction: row; }
+  .tech-inspector .tq-actions .k-btn { flex: 1 1 auto; justify-content: center; }
+  .tech-inspector .tq-actions .k-btn kbd { display: none; }
+  .tech-inspector .tq-desc { font-size: 14px; }
 }
 
 /* Müze plakası: sikke ortada büyük, adı altında; zemin lacivert kadife. */

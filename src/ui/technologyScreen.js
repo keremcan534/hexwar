@@ -15,6 +15,9 @@
 //   - INCELEME: etkiler satir satir, fiyat dokumu (taban × kademe × cag ×
 //     erken − komsu indirimi; technology.techCostFactors), sure, kilitliyse
 //     YOL (once ne arastirilmali, toplam bedel/sure), kisayollu dugmeler.
+//   - SEÇİM (2026-11-29): tık düğümü seçer, inceleme ona sabitlenir; fare
+//     üstünden geçmek seçimi değiştirmez. Araştırma: incelemedeki düğme, Enter
+//     ya da çift tık.
 //   - KLAVYE (screens.handleKey → techKey): oklar agacta gezer, Enter
 //     arastirir, Q kuyruga ekler/cikarir, [ ] yakinlastirir.
 //
@@ -144,7 +147,7 @@ const weeksLabel = (weeks) => (weeks == null ? '—' : weeks <= 0 ? 'this week' 
 export function techInspector(nation, techId, view) {
   const entry = techId ? techById(techId) : null;
   const tech = entry?.tech;
-  if (!tech) return '<p class="tq-empty">Point at a technology — or use the arrow keys — to see what it does.</p>';
+  if (!tech) return '<p class="tq-empty">Click a technology — or use the arrow keys — to see what it does.</p>';
   const research = nation.research ?? {};
   const state = stateOf(nation, research, tech);
   const queued = (research.queue ?? []).includes(tech.id);
@@ -196,18 +199,20 @@ export function techInspector(nation, techId, view) {
 
   // Müze plakası: teknolojinin resmi (yoksa dalın amblemi mavi kopya
   // zemininde) ve adı. Panelin ilk bakışı budur; etkiler ve fiyat altında.
+  // Düğmeler plakanın hemen altında: panelin dibindeyken 1536×864'te hiçbir
+  // teknolojide kaydırmadan görünmüyordu, tık yalnız seçtiğinden beri asıl yol onlar.
   return `<figure class="tq-hero${hasTechArt(tech.id) ? ' has-art' : ''} is-${state}" data-cat="${entry.categoryId}">
       <span class="tq-hero-art">${techArt(tech.id, entry.categoryId, entry.folder)}</span>
       <figcaption><small>${esc(category.name)} · ${esc(entry.folder)}</small><h3>${esc(tech.name)}</h3></figcaption>
     </figure>
     <span class="tq-meta">${statusBadge}<b>${tech.year}</b>${early ? `<em class="early">${factors.earlyYears} years early</em>` : ''}</span>
+    ${actions.length ? `<div class="tq-actions">${actions.join('')}</div>` : ''}
     ${tech.desc ? `<p class="tq-desc">${esc(tech.desc)}</p>` : ''}
     <div class="tq-sec"><small>Effects</small>${effects || '<p class="tq-note">No direct effect.</p>'}</div>
     ${state !== 'done' && view.firstOpen?.(tech.id) ? `<p class="tq-first"${tipAttr({ text: `First in the world\nNo nation has this yet. Whoever completes it first gains ${FIRST_TECH_PRESTIGE} prestige, and prestige counts toward the ${END_YEAR} score.` })}>${glyph('laurel', 'ctl')} No one has it yet — first to finish gains +${FIRST_TECH_PRESTIGE} prestige</p>` : ''}
     ${costChain ? `<div class="tq-sec"><small>Cost</small>${costChain}
       <p class="tq-note">≈ ${weeksLabel(Math.ceil(left / rate))} at ${num(view.rate, 2)} RP a week${state === 'active' ? ` · ${Math.floor(research.points ?? 0)} / ${cost} done` : ''}</p></div>` : ''}
-    ${pathHtml}
-    ${actions.length ? `<div class="tq-actions">${actions.join('')}</div>` : ''}`;
+    ${pathHtml}`;
 }
 
 /**
@@ -251,7 +256,7 @@ export function technologyScreen(nation, view) {
     const entry = techById(id);
     if (!entry) return '';
     cursor += Math.ceil(costOf(id) / rate);
-    return `<li class="tq-plate"><button type="button" data-dequeue="${esc(id)}" data-tech-inspect="${esc(id)}"${tipAttr({ text: `${entry.tech.name}\nDone around ${dateOf(view.yearExact + cursor * 7 / 365)}.\nClick to remove from the queue.` })}>
+    return `<li class="tq-plate"><button type="button" data-dequeue="${esc(id)}"${tipAttr({ text: `${entry.tech.name}\nDone around ${dateOf(view.yearExact + cursor * 7 / 365)}.\nClick to remove from the queue.` })}>
       <em>${index + 1}</em>${categorySketch(entry.categoryId, 'inline')}<b>${esc(entry.tech.name)}</b><small>~${dateOf(view.yearExact + cursor * 7 / 365)}</small><i aria-hidden="true">×</i></button></li>`;
   }).join('');
   const zoomIndex = TECH_ZOOMS.indexOf(zoom);
@@ -331,7 +336,7 @@ export function technologyScreen(nation, view) {
   const legend = `<div class="tq-legend">
     <span><i class="lg done"></i>researched</span><span><i class="lg active"></i>researching</span>
     <span><i class="lg open"></i>available</span><span><i class="lg early"></i>early — costs more</span><span><i class="lg locked"></i>locked</span>
-    <span class="tq-keys"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> research · <kbd>Q</kbd> queue · <kbd>[</kbd><kbd>]</kbd> zoom · <b>Shift+click</b> queue · <b>Right-click</b> remove</span>
+    <span class="tq-keys"><b>Click</b> select · <b>Double-click</b> or <kbd>Enter</kbd> research · <b>Shift+click</b> or <kbd>Q</kbd> queue · <b>Right-click</b> remove · <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>[</kbd><kbd>]</kbd> zoom</span>
   </div>`;
 
   return `<div class="tech-screen tq">

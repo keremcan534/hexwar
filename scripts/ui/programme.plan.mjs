@@ -26,17 +26,19 @@ export default async function plan(hx) {
   await hx.key('F1');
   await hx.sleep(900);
   const before = await hx.ev(`[...document.querySelectorAll('.prg-node.is-open')].map((b) => b.dataset.prgNode)`);
-  // Gerçek tık: ilk alınabilir düğüme.
+  // Gerçek tık: ilk alınabilir düğümü seç, incelemedeki Adopt'a bas (tık yalnız seçer).
   let adopted = null;
   if (before.length) {
     const rect = await hx.ev(`(() => { const r = document.querySelector('.prg-node.is-open .prg-ico').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     await hx.click(rect[0], rect[1]);
-    await hx.sleep(400);
+    await hx.sleep(300);
+    const adopt = await hx.ev(`(() => { const b = document.querySelector('[data-prg-adopt="${before[0]}"]'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    if (adopt) { await hx.click(adopt[0], adopt[1]); await hx.sleep(400); }
     adopted = await hx.ev(`(() => { const b = document.querySelector('.prg-node[data-prg-node="${before[0]}"]'); return b ? b.querySelector('.prg-rank').textContent : null; })()`);
   }
-  // İnceleme: kilitli bir düğümün üstüne gel.
+  // İnceleme: kilitli bir düğümü seç (üstüne gelmek incelemeyi değiştirmez).
   const locked = await hx.ev(`(() => { const b = document.querySelector('.prg-sec.is-governing .prg-node.is-locked .prg-ico'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
-  if (locked) { await hx.hover(locked[0], locked[1]); await hx.sleep(300); }
+  if (locked) { await hx.click(locked[0], locked[1]); await hx.sleep(300); }
   const inspector = await hx.ev(`document.querySelector('[data-prg-inspector] h3')?.textContent`);
   const layout = await hx.ev('typeof __layoutProbe === "function" ? __layoutProbe() : null');
   const metrics = await hx.ev(`(() => {

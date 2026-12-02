@@ -7,8 +7,10 @@
 // Yerleşim yetenek ağacı penceresidir: dört bölüm yan yana, her bölüm üç sütun ×
 // beş satır simge; satırın solunda kapısı (o bölüme harcanması gereken kademe),
 // önkoşul bir üst satırdan inen çizgidir. Hükûmetteki partinin bölümü yanar,
-// ötekiler uyur. Düğüme tık bir kademe alır; üzerine gelmek sağdaki incelemeyi
-// değiştirir (teknoloji ekranının kalıbı: ekran bütün yeniden kurulmaz).
+// ötekiler uyur. Düğüme tık onu SEÇER ve sağdaki inceleme ona sabitlenir; kademeyi
+// incelemedeki düğme, Enter ya da çift tık alır. Üstünden geçen fare seçimi
+// değiştirmez, bilgisi gecikmeli kartla gelir (Kerem 2026-11-29: soldan seçip
+// sağdaki Adopt'a giderken yoldaki ikonlar incelemeyi değiştiriyordu).
 //
 // Saf görünüm: sayılar game/programme.js programmeView'dan; eylemler data-*
 // ile işaretlenir, bindProgrammeScreen bağlar.
@@ -17,6 +19,7 @@ import { adoptReform, programmeView } from '../game/programme.js';
 import { MANDATE } from '../game/programmeDefs.js';
 import { badge, esc, kpi, kpiRow, num, tipAttr } from './kit.js';
 import { glyph } from './icons/glyphs.js';
+import { provideTooltip } from './tooltip.js';
 
 const nodeArt = (id) => `<img src="assets/programme/${id}.webp" alt="" draggable="false">`;
 const sectionArt = (party) => `<img src="assets/programme/sec_${party}.webp" alt="" draggable="false">`;
@@ -45,10 +48,37 @@ const effectRows = (lines, cls = '') => lines.map((line) => {
   return `<div class="tq-eff ${cls}"><b class="${value.startsWith('−') ? 'neg' : 'pos'}">${signed ? esc(value) : glyph('diamond', 'ctl')}</b><span>${esc(signed ? label.join(' ') : line)}</span></div>`;
 }).join('');
 
-/** Sağdaki inceleme paneli (fare gezinirken yalnız bu parça yenilenir). */
+/** Son çizilen görünüm: düğüm kartı (aşağıda) ekranın gösterdiği sayıyı okusun. */
+let shownView = null;
+
+/**
+ * Düğümün bilgi kartı: seçimi değiştirmeden bakmanın yolu. Seçili düğüm zaten sağdaki
+ * incelemededir, onun kartı açılmaz.
+ */
+provideTooltip('prg-node', (id, element) => {
+  if (element?.classList.contains('is-inspected')) return null;
+  const found = shownView ? findNode(shownView, id) : null;
+  if (!found) return null;
+  const { node } = found;
+  const why = node.state === 'maxed' ? [] : node.blockers;
+  return {
+    type: 'mechanic',
+    title: node.name,
+    value: node.rank > 0 && !node.active ? 'asleep' : STATE_LABEL[node.state][0],
+    text: esc(node.desc),
+    effectsLabel: node.max > 1 ? 'Each rank' : 'Effect',
+    effects: node.perRank.map((line) => {
+      const [value, ...label] = line.split(' ');
+      return /^[+−]/.test(value) ? { label: label.join(' '), value } : { label: line, value: '' };
+    }),
+    footer: why.length ? why.map(esc).join(' · ') : null,
+  };
+});
+
+/** Sağdaki inceleme paneli (seçim değişince yalnız bu parça yenilenir). */
 export function programmeInspector(view, nodeId) {
   const found = findNode(view, nodeId);
-  if (!found) return '<p class="tq-empty">Point at a reform to see what it does.</p>';
+  if (!found) return '<p class="tq-empty">Click a reform to see what it does.</p>';
   const { section, node } = found;
   const [label, tone] = STATE_LABEL[node.state];
   const status = node.rank > 0 && !node.active ? badge('asleep', 'dim') : badge(label, tone);
@@ -92,7 +122,7 @@ function sectionHtml(view, section, inspect) {
       req ? `has-req${req.rank >= req.max ? ' req-met' : ''}` : '',
       node.id === inspect ? 'is-inspected' : '',
     ].filter(Boolean).join(' ');
-    return `<button type="button" class="${cls}" data-prg-node="${esc(node.id)}" style="grid-row:${node.row + 2};grid-column:${node.col + 2}"
+    return `<button type="button" class="${cls}" data-prg-node="${esc(node.id)}"${tipAttr('prg-node', node.id)} style="grid-row:${node.row + 2};grid-column:${node.col + 2}"
       aria-label="${esc(node.name)}, ${node.rank} of ${node.max}, ${STATE_LABEL[node.state][0]}">
       <span class="prg-ico">${nodeArt(node.id)}</span>
       <em class="prg-rank">${node.rank}/${node.max}</em>
@@ -120,6 +150,7 @@ function sectionHtml(view, section, inspect) {
 export function renderProgramme(game, me, state) {
   const view = programmeView(game.world, me);
   state.view = view;
+  shownView = view;
   const inspect = findNode(view, state.inspect) ? state.inspect : defaultInspect(view);
   state.inspect = inspect;
   const governing = view.sections.find((s) => s.governing);
@@ -160,27 +191,33 @@ export function renderProgramme(game, me, state) {
   const legend = `<div class="tq-legend prg-legend">
     <span><i class="lg prg-lg is-maxed"></i>adopted</span><span><i class="lg prg-lg is-open"></i>available</span><span><i class="lg prg-lg is-ready"></i>waiting for mandate</span>
     <span><i class="lg prg-lg is-asleep"></i>asleep — party out of office</span><span><i class="lg prg-lg is-locked"></i>locked</span><span><i class="lg prg-lg prg-lg-ens"></i>enshrined — works whoever governs</span>
-    <span class="tq-keys"><b>Click</b> or <kbd>Enter</kbd> adopt a rank · <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move · rows open after 4, 8, 12 and 16 reforms</span>
+    <span class="tq-keys"><b>Click</b> select · <b>Double-click</b> or <kbd>Enter</kbd> adopt a rank · <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move · rows open after 4, 8, 12 and 16 reforms</span>
   </div>`;
 
+  // Ağacın kartları ağacın içinde kalır (data-tip-bounds, tooltip.js sideBounds): sağ
+  // bölümün düğüm kartı incelemeye taşıp seçili düğümün Adopt'unu örtüyordu.
   return `<div class="prg-screen tq">
     ${kpis}
     <div class="prg-body">
-      <div class="prg-tree">${view.sections.map((section) => sectionHtml(view, section, inspect)).join('')}</div>
+      <div class="prg-tree" data-tip-bounds>${view.sections.map((section) => sectionHtml(view, section, inspect)).join('')}</div>
       <aside class="prg-inspector tq-inspector" data-prg-inspector aria-live="polite">${programmeInspector(view, inspect)}</aside>
     </div>
     ${legend}
   </div>`;
 }
 
-/** Düğüm ve inceleme bağları. `screens.prg` durumu taşır. */
+/**
+ * Düğüm ve inceleme bağları. `screens.prg` durumu taşır; `inspect` SEÇİLİ düğümdür.
+ * Seçimi tık, klavye odağı ve oklar değiştirir, fare üstünden geçmek değiştirmez:
+ * oyuncu seçtiği düğümden sağdaki Adopt'a giderken başka ikonların üstünden geçer.
+ */
 export function bindProgrammeScreen(screens) {
   if (screens.active !== 'programme') return;
   const { game } = screens;
   const me = screens.me;
   const body = screens.el.body;
   const state = (screens.prg ??= { inspect: null });
-  const inspect = (id) => {
+  const select = (id) => {
     if (!id || state.inspect === id || !state.view) return;
     state.inspect = id;
     const panel = body.querySelector('[data-prg-inspector]');
@@ -201,20 +238,20 @@ export function bindProgrammeScreen(screens) {
     for (const btn of body.querySelectorAll('[data-prg-adopt]')) btn.onclick = () => adopt(btn.dataset.prgAdopt);
   };
   for (const btn of body.querySelectorAll('[data-prg-node]')) {
-    btn.onpointerenter = () => inspect(btn.dataset.prgNode);
-    btn.onfocus = () => inspect(btn.dataset.prgNode);
-    btn.onclick = () => {
-      const id = btn.dataset.prgNode;
-      inspect(id);
-      if (btn.classList.contains('is-open')) adopt(id);
+    btn.onfocus = () => select(btn.dataset.prgNode);
+    btn.onclick = () => select(btn.dataset.prgNode);
+    // Tık yalnız seçer (tek tık kademe alsaydı "seç, sonra onayla" diyen oyuncu
+    // Adopt'a basınca ikinci kademeyi de öderdi); çift tık düğmeye gitmeden alır.
+    btn.ondblclick = () => {
+      if (btn.classList.contains('is-open')) adopt(btn.dataset.prgNode);
     };
   }
   bindAdopt();
 }
 
 /**
- * Klavye: oklar ağaçta gezer (←→ sütun, bölüm sınırını geçer; ↑↓ satır), Enter
- * incelenen düğümün bir kademesini alır. Döner: tuş kullanıldı mı.
+ * Klavye: oklar ağaçta gezer (←→ sütun, bölüm sınırını geçer; ↑↓ satır; odak seçer),
+ * Enter seçili düğümün bir kademesini alır. Döner: tuş kullanıldı mı.
  */
 export function programmeKey(screens, event) {
   const state = screens.prg;
