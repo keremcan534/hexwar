@@ -103,6 +103,17 @@ Mimari ve tasarım kararları için [README.md](README.md).
     dünya kurulumu ve oyuna giriş dönem fotoğraflı yükleme ekranının arkasında, oyun hazır
     olunca tek soluklaşma. `hx.mjs` normal açılışta `&boot=fast` ekler; açılışı sınayan planlar
     `--no-boot` ile kendi gezinir (`scripts/ui/boot-*.plan.mjs`).
+  - Ana menünün arka planı dört ideoloji sahnesidir (Kerem 2026-11-29, CoH2'nin taraf seçicisi):
+    sağ üstte dört bayrak (`ui/menuIdeology.js`, `src/menuIdeology.css`) seçimi hatırlar ve
+    arka plandaki Blender döngüsünü değiştirir; yeni video eskisinin üstünde erir
+    (`ui/menuScene.js`, iki oynatıcı). Sahneler `scripts/art/ideology/` (taht salonu, parlamento,
+    kale avlusu, çelikhane; ortak takım `kit.py`, gerçek döngü: kamera ve bez periyodik, duman
+    `encode.py` ile erir), bayraklar `flags.py`, hepsi `render_all.sh`; çıktı
+    `assets/menu/ideology/`. Kaynak dokular `assets/incoming/ideoloji/` (`prep_textures.py`).
+    Bayrak hâlleri render edilmiş resimdir (seçili dalgalanır, diğerleri gölgede kare), CSS süzgeci
+    değil. Şimdilik yalnız taht salonu video, öbür
+    üçü fotoğraftır (render sonra; bitince `menuIdeology.js` sahnesine `video` satırı eklenir).
+    Doğrulama `scripts/ui/menu-ideology.plan.mjs`.
   - İmza/mühür: `ui/signature.js signatureCeremony` (ülke seçiminden sonra, `nationPicker.enter`);
     profil `localStorage hexwar:mark`, kayıt `world.playerMark` (simülasyon okumaz); `pressMark`
     olay kartında ve barış imzasında basar/yazar, ses `uiSound` `stamp`/`playPen`.

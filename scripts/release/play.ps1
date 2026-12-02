@@ -135,6 +135,7 @@ $types = @{
   '.jpg' = 'image/jpeg'
   '.jpeg' = 'image/jpeg'
   '.webp' = 'image/webp'
+  '.webm' = 'video/webm'
   '.svg' = 'image/svg+xml'
   '.ico' = 'image/x-icon'
   '.woff2' = 'font/woff2'

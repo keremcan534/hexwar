@@ -34,6 +34,7 @@ import { randomSeed } from '../core/rng.js';
 import { flagDataUrl } from '../render/flagPainter.js';
 import { nationRoster } from '../game/nationBrief.js';
 import { syncSceneVideo } from './menuScene.js';
+import { IDEOLOGY_SCENES, IdeologySelector, storedIdeology, storeIdeology } from './menuIdeology.js';
 
 /**
  * Oyunun adı. Menüde tek yerden yazılır; başlığı değiştirmek için markup'a
@@ -51,148 +52,22 @@ const hexAspect = (cols, rows) => (cols * Math.sqrt(3)) / (rows * 1.5);
 export const BUILD_LABEL = `v0.1.0 · save ${SAVE_VERSION}`;
 
 /**
- * Açılış sahneleri. Her uygulama açılışında sıradaki gelir; ayarlardan elle
- * de seçilebilir.
+ * Açılış sahneleri: dört ideolojinin Blender döngüleri (ui/menuIdeology.js IDEOLOGY_SCENES).
+ * Arka planı sağ üstteki bayrak seçer, seçim hatırlanır (Kerem 2026-11-29, CoH2'nin taraf
+ * seçicisi). Eski fotoğraf dönüşü ve harita masası buradan kalktı; dosyaları assets/menu'de
+ * duruyor. Alanlar: src (poster), video, position, filter, theme, label, tagline.
  *
- * Her sahnenin dört alanı var:
- *   src      — resim
- *   position — `object-position`: sahnenin odağı kadrajda nereye düşecek
- *   filter   — ton düzeltmesi; resimlerin ışığı birbirini tutmuyor
- *   theme    — CSS'teki vurgu paleti (bkz. .menu[data-theme])
- *   label    — ayarlardaki sahne etiketi
- *   tagline  — panelin motto satırı
- *
- * Ortak kural: kimlik ve amblem sahnenin ORTASINDA durur, o yüzden her sahnenin
- * merkezi sakin kalmalı; kalabalık ve parlak odak kenarlara düşmeli.
- *
- * Resimler JPEG: fon fotoğrafı PNG olarak 2,4 MB tutuyordu ve menü on sahne
- * arasında dönüyor. Kalite 92'de fark görünmüyor, boyut yedide bire iniyor.
+ * Ortak kural: sahnelerin sol üçlüsü karanlıktır (menü sütunu orada), en parlak ışık sağ
+ * ortada, sağ üst köşe sakin (seçici orada).
  */
-const SCENES = [
-  {
-    // Blender'da render edilmiş harita masası (scripts/art/menu_scene.py): masadaki maket
-    // oyunun kendi dünyası. Resim videonun ilk karesidir; video ui/menuScene.js'te erir.
-    src: 'assets/menu/scene/war-table.webp',
-    video: 'assets/menu/scene/war-table.webm',
-    position: '50% 50%',
-    filter: 'none',
-    theme: 'war-table',
-    label: 'War Table',
-    tagline: 'Every border on this table was drawn by someone who never saw it.',
-  },
-  {
-    src: 'assets/menu/main-menu.jpg',
-    // Yanan kıyı şeridi resmin üst üçte birinde; merkezden kırpınca kesiliyor.
-    position: '50% 42%',
-    filter: 'saturate(0.88) contrast(1.04) brightness(0.94)',
-    theme: 'bombardment',
-    label: 'Bombardment',
-    tagline: 'A coastline under the guns, an empire behind them.',
-  },
-  {
-    src: 'assets/menu/palace-hall.jpg',
-    // Işık huzmeleri ve zemin yansıması alt yarıda; biraz aşağı bakılır.
-    position: '50% 54%',
-    // Zaten koyu ve çok mavi: kısmak yerine hafif ısıtılır.
-    filter: 'saturate(0.78) contrast(1.06) brightness(1.02)',
-    theme: 'imperial-hall',
-    label: 'Imperial Hall',
-    tagline: 'Empires are lost in quiet halls long before they are lost at sea.',
-  },
-  {
-    src: 'assets/menu/harbour-dawn.jpg',
-    // Ay ışığının suya düşen sütunu ortada; vinçler sağda. Merkez kırpma tutar.
-    position: '50% 50%',
-    // Neredeyse tek renk: kontrastı açmazsak kurşuni bir levha gibi duruyor.
-    filter: 'saturate(0.72) contrast(1.14) brightness(0.98)',
-    theme: 'harbour',
-    label: 'Harbour',
-    tagline: 'Every empire is a ledger of ships that came home.',
-  },
-  {
-    src: 'assets/menu/palace-square.jpg',
-    // Sütunlu cephe solda: raf tam onun üstüne oturur, koyu kalır.
-    position: '50% 52%',
-    filter: 'saturate(0.76) contrast(1.08) brightness(1.0)',
-    theme: 'rainy-capital',
-    label: 'Rainy Capital',
-    tagline: 'The rain washes the square; it never washes the treaty.',
-  },
-  {
-    src: 'assets/menu/rail-yard.jpg',
-    // Gökyüzü kadrajın üst yarısını yiyor; makaslar görünsün diye aşağı bakılır.
-    position: '50% 62%',
-    filter: 'saturate(0.8) contrast(1.1) brightness(0.95)',
-    theme: 'rail-yard',
-    label: 'Marshalling Yard',
-    tagline: 'Timetables move armies. Generals only sign for them.',
-  },
-  {
-    src: 'assets/menu/coast-fort.jpg',
-    // Toplar ve surlar sağ yarıda; sol yarı deniz, raf için ideal.
-    position: '50% 50%',
-    filter: 'saturate(0.74) contrast(1.1) brightness(0.97)',
-    theme: 'coast-fort',
-    label: 'Coastal Fort',
-    tagline: 'A gun on a headland is an argument the sea must answer.',
-  },
-  {
-    src: 'assets/menu/tulip-night.jpg',
-    // Hilal sağ üstte, tarlanın ufku ortada; yukarı kayarsa ay kesiliyor.
-    position: '50% 46%',
-    // Gece sahnesi: zaten koyu, karartma yok — hafif açılır.
-    filter: 'saturate(0.9) contrast(1.05) brightness(1.06)',
-    theme: 'crescent-night',
-    label: 'Crescent Night',
-    tagline: 'Fortunes were made and ruined here, over flowers.',
-  },
-  {
-    src: 'assets/menu/valley-town.jpg',
-    // Kasaba ve gölcükler ufkun hemen altında; güneş yarığı sol üstte.
-    position: '50% 45%',
-    filter: 'saturate(0.85) contrast(1.08) brightness(0.96)',
-    theme: 'valley',
-    label: 'Valley Town',
-    tagline: 'Every province on the map is somebody’s whole world.',
-  },
-  {
-    src: 'assets/menu/burning-street.jpg',
-    // Alevler sol üstte, sokak sağa kaçıyor; merkez dumanlı ve sakin.
-    position: '50% 40%',
-    filter: 'saturate(0.86) contrast(1.06) brightness(0.92)',
-    theme: 'burning-street',
-    label: 'Burning Street',
-    tagline: 'Wars are declared in palaces and paid for in streets like this.',
-  },
-  {
-    src: 'assets/menu/field-road.jpg',
-    // Ufuk çizgisi ortada; gökyüzü ile çamurlu yol birlikte kalsın.
-    position: '50% 48%',
-    // En soluk sahne; kontrast biraz açılır yoksa gri bir yüzey gibi duruyor.
-    filter: 'saturate(0.9) contrast(1.12) brightness(0.92)',
-    theme: 'field-road',
-    label: 'Field Road',
-    tagline: 'Roads decide campaigns long before the armies meet.',
-  },
-];
-
-// v2 (2026-11-29): harita masası eklendi; eski sayaç onu atlamasın, ilk açılış ondan başlar.
-const SCENE_KEY = 'hexwar:menu-scene-v2';
+const SCENES = IDEOLOGY_SCENES;
 
 /**
- * Sıradaki sahne indeksi. Sayaç depolamada tutulur — "sırayla" oturum içinde
- * değil, açılıştan açılışa ilerler. Depolama kapalıysa (gizli sekme) ilk
- * sahneye düşer; menü resimsiz kalmaz.
+ * Açılışta gelecek sahne: sahne artık açılıştan açılışa dönmez, hatırlanan ideolojinin
+ * sahnesi gelir (ilk açılışta rastgele; depolama kapalıysa her açılışta rastgele).
  */
 function nextSceneIndex() {
-  let index = 0;
-  try {
-    index = (Number(localStorage.getItem(SCENE_KEY)) || 0) % SCENES.length;
-    localStorage.setItem(SCENE_KEY, String((index + 1) % SCENES.length));
-  } catch (err) {
-    index = 0;
-  }
-  return index;
+  return Math.max(0, SCENES.findIndex((s) => s.ideology === storedIdeology()));
 }
 
 const MOTION_KEY = 'hexwar.motion';
@@ -343,6 +218,10 @@ export class MainMenu {
     // başlamış olsun, perde boş bir kare göstermesin.
     // Dünya türü: üretilen gezegen ya da gerçek Dünya (world/earth.js).
     this.mapKind = 'procedural';
+    // İdeoloji seçici sahneden önce kurulur: setScene onu da işaretler.
+    this.ideology = new IdeologySelector(this.el.root, {
+      onSelect: (id) => this.setScene(SCENES.findIndex((s) => s.ideology === id)),
+    });
     this.setScene(nextSceneIndex());
     this.buildThemeChips();
     this.bind();
@@ -382,6 +261,7 @@ export class MainMenu {
     if (this.el.sceneLabel) this.el.sceneLabel.textContent = scene.label;
     if (this.el.sceneCount) this.el.sceneCount.textContent = `${this.sceneIndex + 1} / ${SCENES.length}`;
     if (root) root.dataset.theme = scene.theme;
+    this.ideology?.select(scene.ideology);
     this.syncThemeChips();
   }
 
@@ -398,11 +278,7 @@ export class MainMenu {
       chip.setAttribute('aria-pressed', 'false');
       chip.onclick = () => {
         this.setScene(index);
-        // Elle seçilen sahne bir sonraki açılışta tekrar gelmesin: sayaç
-        // seçilenin BİR SONRASINA kurulur.
-        try {
-          localStorage.setItem(SCENE_KEY, String((index + 1) % SCENES.length));
-        } catch (err) { /* depolama kapalı: seçim oturumla sınırlı */ }
+        storeIdeology(scene.ideology);
       };
       themeList.append(chip);
     });

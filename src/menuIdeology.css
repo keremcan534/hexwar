@@ -1,0 +1,89 @@
+/* ==========================================================================
+   ANA MENÜ — İDEOLOJİ SEÇİCİ (ui/menuIdeology.js)
+
+   Sağ üstte dört bayrak (CoH2'nin taraf seçicisi gibi): seçili bayrak dalgalanan bir
+   döngüdür, diğerleri gölgede durgun kare; üstüne gelince ışıklı kare. Üç hâlin üçü de
+   Blender'da render edilmiş resimdir (scripts/art/ideology/flags.py): burada yalnız
+   yerleşim ve resimler arası saydamlık geçişi var — gradyan, parıltı, gölge boyası yok
+   (Kerem: "menüde kodla yapılmış efektler ve arka planlar istemiyorum").
+   Bütün seçiciler #menu ile başlar: açık tema menüyü çevirmez (theme.js KEEP_SEL).
+   ========================================================================== */
+
+#menu .mm-ideology {
+  position: absolute;
+  z-index: 3;
+  top: clamp(14px, 2.6vh, 34px);
+  right: clamp(14px, 2.2vw, 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+  transition: opacity 0.3s ease;
+}
+#menu.drawer-open .mm-ideology { opacity: 0; pointer-events: none; }
+
+#menu .mm-flags { display: flex; gap: clamp(0px, 0.3vw, 6px); }
+
+/* Bayrak kartı: render 320×256 (gönder solda, bez sağa uçar); 2x yoğunlukta 160×128. */
+#menu .mm-flag {
+  position: relative;
+  display: block;
+  width: clamp(104px, 7.4vw, 132px);
+  aspect-ratio: 320 / 256;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: var(--cur-pointer);
+}
+#menu .mm-flag > img,
+#menu .mm-flag > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+#menu .mm-flag-lit,
+#menu .mm-flag-wave { opacity: 0; }
+#menu .mm-flag:is(:hover, :focus-visible) .mm-flag-lit,
+#menu .mm-flag.is-selected .mm-flag-lit { opacity: 1; }
+#menu .mm-flag.is-selected .mm-flag-dim { opacity: 0; }
+/* Döngü oynamaya başlayınca ışıklı karenin üstüne erir (ilk karesi aynı poz). */
+#menu .mm-flag.is-selected .mm-flag-wave.is-ready { opacity: 1; }
+:root[data-motion="off"] #menu .mm-flag-wave { display: none; }
+/* Klavye odağını ışıklı kare gösterir (yukarıda); çerçeve kutusu tıklamadan sonra da beliriyor
+   ve bayrağın çevresinde CSS kutusu gibi duruyordu. */
+#menu .mm-flag:focus,
+#menu .mm-flag:focus-visible { outline: none; }
+
+/* Seçili ideolojinin adı ve parolası: menünün öbür yazılarıyla aynı harf ve gölge. */
+#menu .mm-ideology-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  margin: 0 clamp(6px, 0.8vw, 14px) 0 0;
+  text-align: right;
+}
+#menu .mm-ideology-name b {
+  color: var(--mm-ivory, #f2e8cf);
+  font: 400 clamp(19px, 1.3vw, 24px)/1.05 var(--font-display);
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 3px #000;
+}
+#menu .mm-ideology-name em {
+  color: var(--mm-ink, #d9cdb2);
+  font: italic clamp(13px, 0.85vw, 15px)/1.25 var(--font-display);
+  text-shadow: 0 1px 3px #000;
+}
+
+/* Açılış sahnesi: menünün giriş sırasına katılır (kimlik ve satırlardan sonra). */
+:root[data-motion="on"] #menu.is-entering .mm-ideology { animation: mm-fade 1.2s ease 1.0s both; }
+
+@media (max-width: 1365px) {
+  #menu .mm-ideology-name em { display: none; }
+}

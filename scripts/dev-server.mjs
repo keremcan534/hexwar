@@ -20,6 +20,8 @@ const contentTypes = new Map([
   [".png", "image/png"],
   [".svg", "image/svg+xml"],
   [".webp", "image/webp"],
+  // Menünün ideoloji sahneleri ve bayrak döngüleri (assets/menu/ideology).
+  [".webm", "video/webm"],
   // Oyunun yazı tipleri (src/fonts.css).
   [".woff2", "font/woff2"],
   [".txt", "text/plain; charset=utf-8"],

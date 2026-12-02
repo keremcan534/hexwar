@@ -47,6 +47,7 @@
     @import url('src/ui/signature.css') layer(skin);
     @import url('src/picker.css') layer(skin);
     @import url('src/menu.css') layer(skin);
+    @import url('src/menuIdeology.css') layer(skin);
     @import url('src/settings.css') layer(skin);
     @import url('src/light.css') layer(light-fix);
     @import url('src/accent.css') layer(accent-fix);
@@ -357,7 +358,7 @@
        levhada açılır; kurulumda dünyanın canlı önizlemesi vardır
        (ui/menuPreviewWorker.js). Stil: src/menu.css. -->
   <section class="menu hidden" id="menu" data-theme="bombardment" aria-hidden="true" aria-label="Main menu">
-    <img class="menu-art" id="menu-art" src="assets/menu/main-menu.jpg" alt="" decoding="async" />    <!-- Arka plan YALNIZ fotoğraftır (Kerem: "animasyonlu arka plan
+    <img class="menu-art" id="menu-art" src="assets/menu/ideology/conservative.webp" alt="" decoding="async" />    <!-- Arka plan YALNIZ fotoğraftır (Kerem: "animasyonlu arka plan
          istemiyorum"): canlı katman, sis ve gren yok. Perde yalnız sütunun
          altını koyultur. -->
     <i class="menu-scrim" aria-hidden="true"></i>
@@ -421,14 +422,10 @@
       </footer>
     </div>
 
-    <!-- Sahne seçimi: yalnız önceki/sonraki ve sıra. -->
-    <figure class="mm-caption" aria-label="Scene">
-      <span class="mm-scene-nav">
-        <button class="mm-tool" id="menu-scene-prev" type="button" aria-label="Previous scene" title="Previous scene"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg></button>
-        <span class="mm-scene-count" id="menu-scene-count">1 / 10</span>
-        <button class="mm-tool" id="menu-scene" type="button" aria-label="Next scene" title="Next scene"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
-      </span>
-    </figure>
+    <!-- İdeoloji seçici (sağ üst, CoH2'nin taraf seçicisi gibi): dört bayrak arka plandaki
+         Blender sahnesini seçer; eski önceki/sonraki sahne okları kalktı. İçeriği
+         ui/menuIdeology.js kurar, stil src/menuIdeology.css. -->
+    <nav class="mm-ideology" id="menu-ideology" aria-label="Ideology"></nav>
 
     <!-- Alt görünümler: sütunun yanında büyük levha. Sütun açık kalır,
          nereden gelindiği görünür. -->
