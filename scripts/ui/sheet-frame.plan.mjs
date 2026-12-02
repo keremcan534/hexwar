@@ -1,12 +1,21 @@
 // Haritada yüzen kutular (bilgi paneli #sheet, katman menüsü, harita lejantı, cephe araçları):
-// çerçeve, yatay kayma ve kırpılma ölçüsü. Kerem 2026-11-29: "bu köşeler ne abi"; panelin
-// sol kenarında yazılar kesik ("ally point", "UTPUT"), sağda "cap 5", altta son satır çerçevenin altında.
+// çerçeve, yatay taşma ve kırpılma ölçüsü. Kerem 2026-11-29: "bu köşeler ne abi"; dar pencerede
+// (Browser pane) panelin solunda yazılar kesik ("ally point", "UTPUT"), sağda "cap 5", altta son
+// satır çerçevenin altında.
 //   node scripts/ui/hx.mjs --plan scripts/ui/sheet-frame.plan.mjs --gpu --w 1536 --h 864 --out .shots/panel
-// Ortam: SHEET_TAG (dosya öneki, ör. once/sonra). Dönen JSON her hâlde kutunun iç kutusunu,
-// yatay kaymayı ve iç kutunun dışına taşan metin öğelerini verir; boş liste = temiz.
+//   dar pencere: --w 566 --h 700 ile DPR=1.25 (561-639 px'te panel 372 px'ten dardır)
+// Ortam: SHEET_TAG (dosya öneki), DPR (aygıt piksel oranı), SHEET_REV (karşılaştırma sürümü: index.html
+// ve src/ altında o sürümden bu yana değişen dosyalar git'ten verilir; --no-boot ile koşulur, açılışı
+// plan yapar). Dönen JSON her hâlde kutunun iç kutusunu, yatay taşmayı (sw-cw), iç kutunun dışına
+// taşan ve kırpılan metin öğelerini verir; boş liste = temiz.
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const TAG = process.env.SHEET_TAG ?? 'panel';
+const DPR = Number(process.env.DPR ?? 1);
+const REV = process.env.SHEET_REV ?? '';
+// hx'in --query bayrağı (ör. theme=light): açılışı plan yapınca adrese o da eklenir.
+const QUERY = process.argv.includes('--query') ? `&${process.argv[process.argv.indexOf('--query') + 1]}` : '';
 
 // Sayfada koşan ölçü: kutunun kenarlık, dolgu, kaydırma çubuğu ve çerçeve resminin içe giren payı;
 // içindeki her metin düğümünün sahibinin sol/sağ kenarı (getBoundingClientRect) iç kutuda mı.
@@ -30,7 +39,8 @@ const PROBE = `(() => {
     const inner = { l: clip.l + px(cs.paddingLeft), r: clip.r - px(cs.paddingRight), t: clip.t + px(cs.paddingTop), b: clip.b - px(cs.paddingBottom) };
     // Çerçeve resmi kenarlıktan geniş çizilirse (border-image-width > border-width) içe girer.
     const hasImage = cs.borderImageSource && cs.borderImageSource !== 'none';
-    const band = hasImage ? Math.max(0, px(cs.borderImageWidth) - px(cs.borderImageOutset)) : Math.max(bl, br);
+    const imgW = px(cs.borderImageWidth) || Math.max(bl, br);
+    const band = hasImage ? Math.max(Math.max(bl, br), imgW - px(cs.borderImageOutset)) : Math.max(bl, br);
     const frame = { l: r.left + band, r: r.right - band, t: r.top + band, b: r.bottom - band };
     const texts = [];
     const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -84,13 +94,59 @@ const PROBE = `(() => {
   return 'box probe ready';
 })()`;
 
+// Karşılaştırma sürümü: index.html ve src/ altında o sürümden bu yana değişen dosyalar ağdan değil
+// git'ten verilir (CDP Fetch). Aynı sunucu ve aynı port önceki hâli de ölçer.
+function revFiles(rev) {
+  const root = join(import.meta.dirname, '../..');
+  const names = execFileSync('git', ['diff', '--name-only', rev, '--', 'index.html', 'src'], { cwd: root, encoding: 'utf8' })
+    .split('\n').filter(Boolean);
+  const files = new Map();
+  for (const name of names) {
+    let body = null;
+    try { body = execFileSync('git', ['show', `${rev}:${name}`], { cwd: root, maxBuffer: 64 << 20 }); } catch { body = null; }
+    files.set(`/${name}`, body);
+  }
+  return files;
+}
+
+async function boot(hx, files) {
+  if (DPR !== 1) await hx.send('Emulation.setDeviceMetricsOverride', { width: hx.W, height: hx.H, deviceScaleFactor: DPR, mobile: false });
+  if (files?.size) {
+    const patterns = [...files.keys()].map((p) => ({ urlPattern: `${hx.SERVER}${p}*` }));
+    if (files.has('/index.html')) patterns.push({ urlPattern: `${hx.SERVER}/?*` });
+    await hx.send('Fetch.enable', { patterns });
+    hx.listeners.push((msg) => {
+      if (msg.method !== 'Fetch.requestPaused') return;
+      const { requestId, request } = msg.params;
+      const path = new URL(request.url).pathname;
+      const body = files.get(path === '/' ? '/index.html' : path);
+      if (body === undefined) { hx.send('Fetch.continueRequest', { requestId }).catch(() => {}); return; }
+      if (body === null) { hx.send('Fetch.fulfillRequest', { requestId, responseCode: 404, body: '' }).catch(() => {}); return; }
+      const type = /\.css$/.test(path) ? 'text/css' : /\.m?js$/.test(path) ? 'text/javascript' : 'text/html';
+      hx.send('Fetch.fulfillRequest', {
+        requestId, responseCode: 200, body: body.toString('base64'),
+        responseHeaders: [{ name: 'Content-Type', value: `${type}; charset=utf-8` }, { name: 'Cache-Control', value: 'no-store' }],
+      }).catch(() => {});
+    });
+  }
+  await hx.send('Page.navigate', { url: `${hx.SERVER}/?seed=${encodeURIComponent(hx.SEED)}&boot=fast${QUERY}` });
+  await hx.waitFor('window.game && game.world && document.querySelector("#nation-picker")', 60000);
+  await hx.sleep(300);
+  await hx.ev(`(() => { const b = document.querySelector('#nation-picker [data-play]'); if (b) b.click(); })()`);
+  await hx.waitFor('!document.body.classList.contains("picker-open")', 10000).catch(() => {});
+  await hx.sleep(500);
+}
+
 export default async function plan(hx) {
+  const booted = await hx.ev('!!(window.game && game.world)').catch(() => false);
+  if (!booted) await boot(hx, REV ? revFiles(REV) : null);
+  else if (DPR !== 1) await hx.send('Emulation.setDeviceMetricsOverride', { width: hx.W, height: hx.H, deviceScaleFactor: DPR, mobile: false });
   await hx.sleep(2500);
   await hx.inject(join(hx.probes, 'layout-probe.js'));
   await hx.ev(PROBE);
   const layout = () => hx.ev(`(() => { const r = __layoutProbe(document.body); return { unreachable: r.unreachable.slice(0, 6), offscreen: r.offscreen.slice(0, 6) }; })()`);
   const box = (sel) => hx.ev(`__boxProbe(${JSON.stringify(sel)})`);
-  const out = { tag: TAG, steps: {} };
+  const out = { tag: TAG, rev: REV || 'worktree', dpr: DPR, steps: {} };
   const clipOf = async (sel, pad = 14) => {
     const r = await hx.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
     if (!r || !r.w) return null;
@@ -98,6 +154,7 @@ export default async function plan(hx) {
     return { x, y, width: Math.min(hx.W - x, r.w + pad * 2), height: Math.min(hx.H - y, r.h + pad * 2) };
   };
   const snap = async (name, sel) => hx.shot(`${TAG}-${hx.W}-${name}`, await clipOf(sel));
+  const away = async () => { await hx.hover(hx.W - 40, Math.round(hx.H / 2)); await hx.sleep(200); };
 
   // 1. Oyuncunun kendi province'i: başkent DEĞİL (Recruit katı yok), çok province'li bir state'te.
   const pick = await hx.ev(`(() => {
@@ -109,8 +166,7 @@ export default async function plan(hx) {
     return { nation: w.nations[me].name, tile: [t.q, t.r], hexes: big?.n ?? 0 };
   })()`);
   await hx.sleep(700);
-  await hx.hover(hx.W - 40, Math.round(hx.H / 2));
-  await hx.sleep(250);
+  await away();
   out.steps.province = { pick, idle: await box('#sheet') };
   await snap('1-province', '#sheet');
 
@@ -125,9 +181,11 @@ export default async function plan(hx) {
   out.steps.provinceWheelX = await box('#sheet');
   await snap('2-province-hover-wheelx', '#sheet');
   await hx.ev(`document.querySelector('#sheet').scrollLeft = 0`);
-  // Sağ kenardaki Develop düğmesi odak alınca tarayıcı onu görünüre kaydırır.
+  // Sağ kenardaki Develop düğmesi odak alınca tarayıcı onu görünüre kaydırır: taşma varsa
+  // gizli taşmalı kutu yana kayar ve geri dönmez.
   const develop = await hx.ev(`(() => { const b = document.querySelector('#sheet [data-develop]'); if (!b) return null; b.focus(); return document.querySelector('#sheet').scrollLeft; })()`);
   out.steps.provinceFocusDevelop = { scrollLeftAfterFocus: develop, box: await box('#sheet') };
+  await snap('2b-province-focus-develop', '#sheet');
   await hx.ev(`document.activeElement?.blur?.(); document.querySelector('#sheet').scrollLeft = 0`);
 
   // 3. En üst ve en alt (yalnız kutu taşıyorsa anlamlı; taşmıyorsa ikisi aynı kare).
@@ -139,8 +197,29 @@ export default async function plan(hx) {
   await hx.sleep(150);
   out.steps.provinceBottom = await box('#sheet');
   await snap('4-province-bottom', '#sheet');
-  await hx.hover(hx.W - 40, Math.round(hx.H / 2));
+  await away();
   out.steps.provinceLayout = await layout();
+
+  // 3b. Develop odağı açık (ad sayacın yanına yazılır) ve odak listesi açık: kart genişlemesin.
+  await hx.ev(`document.querySelector('#sheet').scrollTop = 0`);
+  const devBefore = await hx.ev(`document.querySelector('#sheet [data-develop]')?.getAttribute('aria-pressed') ?? null`);
+  if (devBefore !== null) {
+    await hx.clickSel('#sheet [data-develop]');
+    await hx.sleep(500);
+    await away();
+    out.steps.developOn = { pressed: await hx.ev(`document.querySelector('#sheet [data-develop]')?.getAttribute('aria-pressed') ?? null`), box: await box('#sheet') };
+    await snap('3b-develop-on', '#sheet');
+    if (out.steps.developOn.pressed !== devBefore) { await hx.clickSel('#sheet [data-develop]'); await hx.sleep(400); }
+  }
+  if (await hx.ev(`!!document.querySelector('#sheet [data-focus-list]')`)) {
+    await hx.clickSel('#sheet [data-focus-list]');
+    await hx.sleep(400);
+    await away();
+    out.steps.focusList = await box('#sheet');
+    await snap('3c-focus-list', '#sheet');
+    await hx.ev(`document.querySelector('#sheet [data-focus-list]')?.click()`);
+    await hx.sleep(300);
+  }
 
   // 4. Başkent: künye + Recruit katı + Rally point (en kalabalık kart).
   await hx.ev(`(() => { const w = game.world; game.focusTile(w.nations[game.turns.playerNation].capital); document.querySelector('#sheet').scrollTop = 0; })()`);
@@ -153,6 +232,34 @@ export default async function plan(hx) {
   await hx.sleep(150);
   out.steps.capitalRecruitBottom = await box('#sheet');
   await snap('6-capital-recruit-bottom', '#sheet');
+
+  // 4b. Tarama: oyuncunun bütün state'leri (en çok 30) ve 25 yabancı state. Her kartta yatay
+  //     taşma (sw-cw), iç kutunun dışına taşan ve kırpılan metin sayısı.
+  out.steps.sweep = await hx.ev(`(async () => {
+    const w = game.world; const me = game.turns.playerNation;
+    const seen = new Set(); const own = []; const foreign = [];
+    for (const t of w.tiles) {
+      if (t.owner < 0 || !t.terrain.passable || t.terrain.water || seen.has(t.provinceId)) continue;
+      seen.add(t.provinceId);
+      if (t.owner === me) { if (own.length < 30) own.push(t); } else if (foreign.length < 25) foreign.push(t);
+    }
+    const run = async (tiles) => {
+      const sum = { states: tiles.length, overflowX: 0, withOutside: 0, withClipped: 0, samples: [] };
+      for (const t of tiles) {
+        game.focusTile(t);
+        await new Promise((r) => setTimeout(r, 220));
+        const b = __boxProbe('#sheet');
+        if (!b) continue;
+        sum.overflowX = Math.max(sum.overflowX, b.scroll.w - b.scroll.cw);
+        if (b.outside.length) sum.withOutside++;
+        if (b.clipped.length) sum.withClipped++;
+        if ((b.outside.length || b.clipped.length) && sum.samples.length < 3) sum.samples.push({ tile: [t.q, t.r], outside: b.outside.slice(0, 3), clipped: b.clipped.slice(0, 3) });
+      }
+      return sum;
+    };
+    return { own: await run(own), foreign: await run(foreign) };
+  })()`);
+  out.steps.sweepLayout = await layout();
 
   // 5. Ordu seçili: bir generalin tümenleri (ordu paneli + cephe araçları birlikte açılır).
   const army = await hx.ev(`(async () => {
@@ -170,6 +277,7 @@ export default async function plan(hx) {
     return { general: gen.name, units: units.length };
   })()`);
   await hx.sleep(700);
+  await away();
   out.steps.army = { army, sheet: await box('#sheet'), tools: await box('#command-tools') };
   await snap('7-army-sheet', '#sheet');
   await snap('8-command-tools', '#command-tools');
@@ -240,7 +348,8 @@ export default async function plan(hx) {
       const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
       if (w > 0 && h > 0) pairs.push(sa + ' x ' + sb + ' ' + Math.round(w) + 'x' + Math.round(h));
     }
-    return { rects: pairs, overlaps: r.overlaps.map((o) => o.top + ' / ' + o.under + ' ' + o.share + '%'), covered: r.covered.slice(0, 6).map((c) => c.el + ' "' + c.text + '" by ' + c.by) };
+    const rect = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map(Math.round); };
+    return { rects: pairs, tools: rect('#command-tools'), layers: rect('#layer-menu'), legend: rect('#rgo-map-legend'), overlaps: r.overlaps.map((o) => o.top + ' / ' + o.under + ' ' + o.share + '%'), covered: r.covered.slice(0, 8).map((c) => c.el + ' "' + c.text + '" by ' + c.by) };
   })()`);
   out.steps.together = { usability: await overlaps(), layout: await layout() };
   await hx.shot(`${TAG}-${hx.W}-14-together`);

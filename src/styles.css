@@ -9935,7 +9935,10 @@ svg.res-glyph {
    `--sheet-max`ı aşıyor ve yanında bir kaydırma çubuğu beliriyordu. Bilgi
    artık üç kademede durur ve kutu içeriğine göre kısalır.
    ========================================================================== */
-.province-view { display: grid; gap: 6px; }
+/* Sütun minmax(0, 1fr): "auto" sütun en geniş satırın min-content enine açılıyordu. Dar
+   pencerede (Browser pane, 566 px) state kartı 296 px'e, Develop açıkken 340 px'e çıkıp
+   panelden taşıyordu: sağda "cap 7" ve ✕ kesik, yatay tekerlekte solda "ally point". */
+.province-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 
 /* 1 · Ana ölçüler — yan yana, ayraçlı, tek alet paneli. Sütun sayısı ölçü
    sayısından gelir: sabit üç sütun, denetim ölçüsü kalkınca sağda boş bir
@@ -9973,8 +9976,9 @@ svg.res-glyph {
   line-height: 1.1;
 }
 
-/* Uyarı satırları: seyrek ama önemli (işgal, koloni, kültür cezası). */
-.pv-notes { display: grid; gap: 2px; }
+/* Uyarı satırları: seyrek ama önemli (işgal, koloni, kültür cezası). Sütun daralabilir:
+   değer tek satırdır ve dar panelde kesilir (tamamı bilgi kartında). */
+.pv-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 
 .pv-note {
   display: flex;
@@ -12783,8 +12787,17 @@ button.k-agenda:hover { border-color: var(--gold); background: rgba(186, 160, 10
 .pv-state-res small { color: var(--text-mute); font-size: 11px; }
 .pv-state-res .pv-fert { margin-left: auto; flex-direction: column; align-items: flex-end; gap: 0; cursor: var(--cur-default); }
 .pv-state-res .pv-fert small { font-size: var(--fs-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
-.pv-state-row { display: flex; align-items: center; gap: 8px; }
+/* Satır sığmazsa sağdaki parça alt satıra iner ve sağa yaslanır (em'in ve son düğmenin
+   margin-left:auto'su). Tek satırda en geniş olan Focus 289 px ister; 640 px'ten dar
+   pencerede panel bunu vermiyor, satır kartın dışına taşıyordu. */
+.pv-state-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
 .pv-state-row > small { width: 84px; flex: none; color: var(--text-mute); font-size: var(--fs-label); font-weight: 600; letter-spacing: var(--ls-label); text-transform: uppercase; }
+.pv-state-row > .k-meter.wide { min-width: 40px; }
+/* Next level: değer kalan yeri alır ki tek satırda em ile Develop sağda bitişik kalsın;
+   Develop alt satıra inince kendi auto boşluğuyla sağa yaslanır. */
+.pv-develop > b { flex-grow: 1; }
+.pv-develop > [data-develop],
+.pv-focus > .pv-focus-count { margin-left: auto; }
 .pv-state-row > b { color: var(--text); font-size: 13px; }
 .pv-state-row > em { margin-left: auto; color: var(--text-dim); font-size: 11px; font-style: normal; white-space: nowrap; }
 .pv-state-row > em.neg { color: var(--red); }
@@ -14972,8 +14985,9 @@ body:is(.screen-open, .notify-quiet) .notify-tray { justify-content: center; min
    altı (hızlı inşa dahil) kimsenin bilmediği bir kaydırmanın arkasındaydı.
    Kaydırma her zaman açık, yer şimdiden ayrılır (çubuk belirince içerik kaymaz).
    Yalnız dikeyde: overflow-y auto iken x de auto hesaplanır ve tek piksellik bir
-   taşma kutuyu yana kaydırıp alta yatay çubuk açardı. İçerik genişliğe sığar
-   (scripts/ui/sheet-frame.plan.mjs); taşan olursa layout-probe "hidden … wide" yazar. */
+   taşma kutuyu yana kaydırıp alta yatay çubuk açardı. Gizlemek taşmayı çözmez: içerik
+   en dar panele (561 px pencerede 293 px) sığar, §27 sütunları ve state satırları
+   daralır (scripts/ui/sheet-frame.plan.mjs); taşan olursa layout-probe "hidden … wide" yazar. */
 .sheet { overflow: hidden auto; scrollbar-gutter: stable; }
 
 /* Military: dar sütunda (1366/1280) birim satırı listeden 135-218px genişti,
@@ -16078,6 +16092,17 @@ body.picker-open .notify-stack { visibility: hidden; }
     right: calc(var(--sp-3) + var(--minimap-w) + var(--sp-2));
     bottom: calc(var(--safe-bottom) + var(--sp-3) + var(--mm-h) + 56px);
   }
+  /* Ordu seçiliyken rıhtımın üstüne cephe araçları gelir (1920'nin altında iki satır, 92 px):
+     taban onun da üstüne çıkar. Yoksa katman menüsünün son satırları (Live sea, seed) ve
+     kaynak lejantının tamamı araç satırının altında kalıyordu (1536: 155x92, 296x66). */
+  body:has(#command-tools:not(.hidden)) :is(.layer-menu, .rgo-map-legend) {
+    bottom: calc(var(--safe-bottom) + var(--sp-3) + var(--mm-h) + 56px + 92px + var(--sp-2));
+  }
+  /* Menü açıkken lejant menünün (159 px) soluna kayar. §19'daki kural (12 + 146 px) menüyü
+     sağ kenarda varsayar: burada lejantı küçük haritanın üstüne atıyordu (1536: 199x66). */
+  body:has(#layer-menu:not(.hidden)) .rgo-map-legend {
+    right: calc(var(--sp-3) + var(--minimap-w) + var(--sp-2) + 159px + var(--sp-2));
+  }
 }
 
 /* --- Komuta rıhtımı: sol panel ile kip kutusunun ARASINDA ortalanır.
@@ -16364,7 +16389,9 @@ body.picker-open .notify-stack { visibility: hidden; }
 .ap-chip.hold,
 .ap-chip.sea { color: #8fcdef; }
 
-.ap-sec { display: grid; gap: 7px; padding-top: 8px; border-top: 1px solid rgba(174, 139, 74, 0.16); }
+/* Sütun daralabilir: "auto" sütun cephe satırının tam metnine açılıp (248 px) başlığın
+   kendi üç noktasını işlemez kılıyordu, dar panelde ordu kartı yana taşardı. */
+.ap-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding-top: 8px; border-top: 1px solid rgba(174, 139, 74, 0.16); }
 .ap-sec h4 {
   display: flex;
   align-items: baseline;
@@ -16410,7 +16437,9 @@ body.picker-open .notify-stack { visibility: hidden; }
 .ap-cmd.is-empty .ap-cmd-who small { white-space: normal; }
 .ap-stars { color: var(--gold-bright); letter-spacing: 1px; }
 .ap-stars i { color: rgba(255, 255, 255, 0.18); font-style: normal; }
-.ap-traits { display: flex; gap: 10px; overflow: hidden; white-space: nowrap; }
+/* Özellik sığmazsa alt satıra iner: gizli taşmada dar panelde (566 px pencere) ikinci
+   özelliğin 65 px'i kesik kalıyordu, adı yarım okunuyordu. */
+.ap-traits { display: flex; flex-wrap: wrap; gap: 2px 10px; white-space: nowrap; }
 .ap-trait { display: inline-flex; align-items: center; gap: 2px; color: var(--text-dim); font-size: 11.5px; }
 .ap-trait.is-none { color: var(--text-mute); font-style: italic; }
 

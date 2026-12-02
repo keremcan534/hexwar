@@ -716,40 +716,33 @@
 :root { --sk-img-bilgi: url('../assets/ui/skin/bilgi-cerceve.webp'); }
 
 /* Bilgi paneli (province, ordu, filo) ve haritada yüzen öteki kutular (katman menüsü,
-   harita lejantı, cephe araçları): harita kipleri kutusu ve küçük haritayla aynı levha
-   (hud.css "YÜZEY DOKUSU"). Bildirim kartı bilerek dışarıda: sol kenarı olayın tonudur.
-   Çerçeve kenarlığın KENDİSİDİR: köşe süslü çerçeve 1 px'lik kenarlıktan 17 px içeri
-   taşıyor, yazı şeridin kenarına yapışıyor, kayan satırlar şeridin üstünden geçiyordu;
-   şimdi kaydırma çerçevenin iç kenarında kesilir. Panelde ve katman menüsünde dolgu
-   eski iç kutuyu korur (1 px + eski dolgu = 13 px + yeni dolgu).
-   Kalınlık var()'lı blok/satır kısaltmasıyla yazılır: açık tema tabandaki "border: 1px …
-   var(--line)"yi bu katmanın üstüne kopyalar, buradan da yalnız var() taşıyan kısaltmayı
-   kopyalar (ui/theme.js SHORTHANDS). "border" border-image'dan önce gelince okunamıyor,
-   kopyalanmıyor: açık temada kenarlık 1 px kalıyordu (ölçüldü). */
-:root { --sk-cerceve-kalinlik: 13px; }
+   harita lejantı, cephe araçları): kipler kutusunun dokusu, çerçevesi içerik yuvasının
+   (yuva.webp) süssüz pirinç kenarı. cerceve.webp'nin dört köşesinde de kıvrımlı süs var:
+   13 px'e küçültmek süsü kaldırmıyordu. Kenar 3 px, küçük haritanın kenarı kadar.
+   Bildirim kartı bilerek dışarıda: sol kenarı olayın tonudur.
+   Çerçeve kenarlığın kendisidir, içeriğin üstüne binmez. Dolgu her kutunun eski dış
+   ölçüsünü korur (eski 1 px kenarlık + dolgu = 3 px + yeni dolgu): cephe araçları
+   uzayınca katman menüsünü örtüyordu, lejant çipleri satır değiştiriyordu.
+   Kalınlık var()'lı blok/satır kısaltmasıyla yazılır: açık tema tabandaki "border: 1px …"
+   kopyasını bu katmanın üstüne yazar; var() taşıyan kısaltma oradan da kopyalanır ve onu
+   ezer (ui/theme.js SHORTHANDS). Düz "border" kopyalanmıyordu, açık temada 1 px kalıyordu. */
+:root { --sk-kenar: 3px; }
 .sheet,
 .layer-menu,
 .rgo-map-legend,
 .command-tools {
-  border-block: var(--sk-cerceve-kalinlik) solid transparent;
-  border-inline: var(--sk-cerceve-kalinlik) solid transparent;
-  border-image: var(--sk-cerceve-kenar);
+  border-block: var(--sk-kenar) solid transparent;
+  border-inline: var(--sk-kenar) solid transparent;
+  border-image: var(--sk-img-yuva) 16 / var(--sk-kenar) / 0 stretch;
   background: var(--panel-tone), var(--sk-doku) 0 0 / 1254px 1254px repeat, var(--sk-doku-renk);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.sheet { padding: 4px; }
-.layer-menu { padding: 0 4px; }
-.rgo-map-legend,
-.command-tools { padding: 0; }
-/* Çerçeve cephe araçlarına eskisinden 8 px fazla yer aldırıyordu: 1920'de tek satır bir
-   pikselle kırılıp "All" tek başına alta iniyordu. Sütun aralığı 8 → 7 px (15 aralık). */
-.command-tools { column-gap: 7px; }
-/* Lejantların eski kenarlık + dolgusu 13 px'ten inceydi (kaynak 5, veri kipi 9 px): iç
-   kutu daralmasın diye en kadarıyla açılır, yoksa kaynak çipleri üçüncü satıra iniyordu. */
-.rgo-map-legend { max-width: 316px; }
-.mode-legend { max-width: 348px; }
-.mode-legend.is-cultures { width: 328px; }
+.sheet { padding: 14px; }
+.layer-menu { padding: 10px 14px; }
+.rgo-map-legend { padding: 2px; }
+.rgo-map-legend.mode-legend { padding: 6px; }
+.command-tools { padding: 2px 6px; }
 
 /* Kültür pastası: tırtıllı pirinç halka içinde, kenarı halkanın altına girer. */
 .pv-pie {
