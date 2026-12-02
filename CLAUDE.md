@@ -217,6 +217,8 @@ kalıcı. Ağaç `programmeDefs.js`, kapı ve YZ `programme.js` (`adoptReform`),
 `ui/programmeScreen.js`, AUTO alanı `programme`. Ölçü `npm run audit:programme`
 (zorla yönetilen ulus, tam bölüm ↔ boş) ve `-- --world 30` (160×96, kol `PROGRAMME_ARMS`).
 YZ dünyasında Sosyalist nadir yönetir (%0.6 ulus-hafta): bölümün işlediği kaldıraçla kanıtlanır.
+İktidar yıpranması (`politics.INCUMBENCY`, yılda 3 ham puan, tavan 24) hükûmetleri döndürür:
+30 yılda değişim 31/43 → 131/148; ölçü `-- --world 30 --incumbency`, kol `INCUMBENCY=0`.
 
 **Ekonomi = TEK ÇUBUK (2026-10-15, TASARIM §1, §5-§7).** Altın, vergi,
 borç, enflasyon, iflas, binalar ve inşaat kuyruğu YOK. State çıktısı

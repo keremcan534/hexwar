@@ -132,8 +132,9 @@ export function renderProgramme(game, me, state) {
   const kpis = kpiRow([
     kpi({
       icon: governing ? sectionArt(governing.id) : '', label: 'Governing party', cls: 'is-text hero',
-      value: esc(view.rulingName ?? '—'), sub: governing ? `${Math.round(governing.support)}% support` : '',
-      tip: { text: `Governing party\nOnly the party in government writes its programme. Change it at the elections, with the course of the state, or — under an absolute monarchy — by appointing a new government on the Politics screen.` },
+      value: esc(view.rulingName ?? '—'),
+      sub: governing ? `${Math.round(governing.support)}% support · ${Math.floor(view.incumbency.years)} yr in office` : '',
+      tip: { text: `Governing party\nOnly the party in government writes its programme. Change it at the elections, with the course of the state, or — under an absolute monarchy — by appointing a new government on the Politics screen.${view.incumbency.enabled ? `\nIn office ${num(view.incumbency.years, 1)} years: the people tire of a long government, −${num(view.incumbency.cost, 1)} support now (at most −${view.incumbency.max}). The clock resets when another party takes over; the course of the state can hold support up.` : ''}` },
     }),
     kpi({
       icon: nodeArt('mandate'), label: 'Mandate', value: String(whole),

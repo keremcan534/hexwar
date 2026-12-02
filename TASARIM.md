@@ -197,7 +197,7 @@ demiryolu, tersane binaları kalktı; eğitim yuvası tabanı 2 → 3.
 - **İstikrar** hedefe haftada 1 puan yaklaşır. Hedef: 50 + tüketim malı + gıda + yasalar (emek) + savaş + işgal + huzursuzluk + meşruiyet + ikmal krizi + parti + olay/gündem.
 - **Savaş desteği = İRADE, yorgunluk = BEDEL** (2026-10-15, Kerem: "savaştıkça war support çakılıyor, askerileşmeye değil terhise gidiyoruz"). İrade hedefi: 25 + saldırganlık + bitişik irredenta + bayrak etrafında toplanma (savunan 0.15, haklı gerekçeli saldıran 0.08; bir yılda söner) + savunma 0.10 + düşman toprağımızda (işgal × 1.25, en çok 0.25) − yorgunluk 0.50'yi aştıkça + milliyetçi destek; savaşta hedefe haftada 0.03 yükselir. **Yorgunluk** (`politics.exhaustion`): kayıplar + savaş yılları (silah altındaki nüfus payıyla: %5'te tam, küçük savaşta üçte bir) + işgal + yenilgiler + ikmal kıtlığı + silah altındaki insan + Call to Arms. Merdiveni: %30 yeni savaş yok · %45 bezginlik · %50 halkların kırılma noktası düşmeye başlar · %60 barışçıl kopuş · %75 devrim riski · %85 teslim, eski düzen çöker. **Savaş yasaları barışa dek tutulur** (savaşta irade şartı aranmaz; barışta düşerse kaydedilir); Total Mobilisation 0.65 / Total War Economy 0.60 iradeyle ve yalnız TOPYEKÛN savaşta (düşman toprağımızda, bir yıllık savaş ya da büyük savaş). Ölçüm (P5, STAT1-3 160×96): savaşta zorla yasa düşürme 31/34 → 0, saldıranın 2. yıl iradesi 0.40 → 0.74-0.76, dünya savaşı yıllarında savaştaki irade barıştakinden yüksek. Kilit artık nadir doğan koşulun güvencesidir (2026-11-18, BORDER1-6 × 45 yıl, bayrak açık/kapalı): irade ulus-savaş-haftalarının %0.9'unda şartın altında, kilitsiz 19 zorla düşüş, kilitle 0; Extensive payı %75.0 ↔ %74.0, yani dünya ortalamasında görünmez. Silinmedi: silinse Kerem'in reddettiği "savaşırken terhis" geri gelir.
 - **Hükûmet biçimi:** Mutlakiyet (SG +0.5, seçim yok, iktidar partisini sen seçersin), Meşruti (4 yılda seçim), Cumhuriyet (seçim, istikrar +5). Kararla ya da isyanla değişir.
-- **Dört parti:** Muhafazakâr, Liberal, Milliyetçi, Sosyalist (1900'de dördü de sahnede). Destek sürücüleri: istikrar, okuryazarlık, tüketim malı, savaş, soydaşlar, sanayi. İktidar partisi bonus verir ve yasa aralığını sınırlar. Halkın istediği iktidarda değilse **meşruiyet cezası**. **Devletin rotası** (2026-10-15, propagandanın yerine; Kerem: "sürekli tıklayarak ilerletmek tasarım hatası"): dört partili kare — x seçkin ↔ halk, y düzen ↔ reform. Oyuncu bir yön seçer ve SG gelirinin bir payıyla (%15/%30) rotayı oraya sürükler; rotayı tutmak bedavadır. Rota köşedeki partiye +24, ötekilere −8 ham destek çeker; düzen yarısı savaş desteği (en çok +0.10), reform yarısı huzursuzluk (en çok −%10) verir. YZ yılda bir odağına göre yön seçer; AUTO oyuncunun rotasına dokunmaz. Propaganda tık başına +12 ham puandı ve 3. yılda +0.3'e eriyordu (bir duruşu tutmak ~45 tık; ölçüldü).
+- **Dört parti:** Muhafazakâr, Liberal, Milliyetçi, Sosyalist (1900'de dördü de sahnede). Destek sürücüleri: istikrar, okuryazarlık, tüketim malı, savaş, soydaşlar, sanayi. İktidar partisi bonus verir ve yasa aralığını sınırlar. Halkın istediği iktidarda değilse **meşruiyet cezası**. **İktidar yıpranması** (2026-12-02, §20): hükûmetteki parti yılda 3 ham destek puanı yitirir (en çok 24), iktidardan düşünce saat sıfırlanır. **Devletin rotası** (2026-10-15, propagandanın yerine; Kerem: "sürekli tıklayarak ilerletmek tasarım hatası"): dört partili kare — x seçkin ↔ halk, y düzen ↔ reform. Oyuncu bir yön seçer ve SG gelirinin bir payıyla (%15/%30) rotayı oraya sürükler; rotayı tutmak bedavadır. Rota köşedeki partiye +24, ötekilere −8 ham destek çeker; düzen yarısı savaş desteği (en çok +0.10), reform yarısı huzursuzluk (en çok −%10) verir. YZ yılda bir odağına göre yön seçer; AUTO oyuncunun rotasına dokunmaz. Propaganda tık başına +12 ham puandı ve 3. yılda +0.3'e eriyordu (bir duruşu tutmak ~45 tık; ölçüldü).
 - **Altı yasa** (SG 50, 26 hafta kilit): Emek (3; vergi yasasının yerine: On Saatlik Gün çıktı ×0.92, istikrar +5, büyüme +%15 · Standart · Uzun Mesai ×1.12, istikrar −7, büyüme −%15), Askerlik (4), Ekonomi (4), Ticaret (4), Vatandaşlık (3), Eğitim (3).
 - **Danışmanlar:** Ekonomi, Ordu, Siyaset yuvası; ikişer aday, SG 50, tek bonus.
 - **Ulusal gündem:** duruma uyan 3 seçenekten biri, 12–20 hafta, somut sonuç.
@@ -783,6 +783,27 @@ döndü. **Açık:** Muhafazakâr payı hâlâ +4-5 puan artıyor (placebo −1)
 kaldıraç `supportTargets`'taki istikrar terimi ya da Muhafazakâr bölümünün aktif istikrarıdır.
 `audit:mechanics` ağaçlı ve ağaçsız aynı: 17 kaldıraç, 15 çalışıyor, 0 ölü; iki gürültü-altı
 bulgu (invest %4.2, levee −%8.8) `PROGRAMME_ARMS=none`'da da birebir var.
+
+**İktidar yıpranması (2026-12-02).** Açık konunun cevabı: hükûmetteki parti her yıl ham
+destekten 3 puan yitirir (en çok 24, sekizinci yılda dolar), başka parti hükûmeti kurunca saat
+sıfırlanır (`politics.INCUMBENCY`, `rulingSince`; kayıtta politics ile gider, eski kayıtta saat
+yüklemede başlar). Halk uzun hükûmetten bıkar: seçimli rejimde iki dönemlik parti düşmeye
+yaklaşır, mutlakiyette meşruiyet bedeli büyür ve taç (YZ: fark 8'i aşınca) yeni hükûmet atar.
+Oyuncu yıpranmayı rotayla karşılar ya da partiyi bırakıp öteki bölüme geçer — Kerem'in "başka
+partiye geçersek onun treesinden ilerleriz"i YZ dünyasında da yaşanır. Ekran: F1 "Governing
+party" kartında iktidar yılı, ipucunda bedel; Politics'te meşruiyet kartının ipucu.
+
+Ayar 78×62 × 2 tohum × 12 yılda seçildi (iktidar değişimi yıpranmasız 9/7; yıl başı 2/tavan 20
+→ 14/17, 3/24 → 24/25, 3/30 → 26/31; istikrar ortalaması 3/24'te −3…−6 puan). Ölçüm
+(`npm run audit:programme -- --world 30 --incumbency`, 160×96, PRGW1-2 × 30 yıl, ağaç her
+kolda açık; `none` = yıpranmasız, placebo = `none` + HX_PLACEBO=1): iktidar değişimi 31/43 →
+**131/148** (placebo 29/40); yönetim payı Muhafazakâr %78/%75 → %62/%56, Liberal %17/%12 →
+%23/%20, Milliyetçi %5/%13 → %14/%24, Sosyalist %0.2/%0.4 → %1/%1; ulus başına kademe Liberal
+5.7/4.6 → 8.1/7.8, Milliyetçi 1.6/4.7 → 5.6/9.5, toplam 31-33 → 35-38. Savaş 132/219 →
+150/184 (placebo 134/186), ulus 70/66 → 64/60 (placebo 54/60): ikisi de gürültü içinde.
+İstikrar ortalaması %66/%62 → %62/%61 (placebo %66/%63): ağacın kazandırdığı istikrarın
+yarısı meşruiyete geri döner. Sosyalistler hâlâ nadirdir (destekleri ~%15'te kalır;
+kaldıraçları sanayi ve aç halk). `audit:mechanics` yıpranmayla aynı: 15/17, 0 ölü.
 
 ## 21. Yeni diplomasi seçenekleri (2026-11-29 öneri, 2026-12-02 uygulandı)
 

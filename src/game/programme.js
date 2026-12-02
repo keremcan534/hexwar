@@ -7,7 +7,7 @@
 //
 // Kapı tek: oyuncu, AUTO kabinesi ve YZ `adoptReform`dan geçer.
 
-import { PARTIES } from './politics.js';
+import { INCUMBENCY, PARTIES, incumbencyOf } from './politics.js';
 import { describeEffects, refreshModifiers, registerModifierSource } from './modifiers.js';
 import {
   MANDATE, NODES, PROGRAMME_AI, ROW_POINTS, SECTIONS, SECTION_IDS, SECTION_TOTAL,
@@ -223,6 +223,8 @@ export function programmeView(world, nation) {
   return {
     ruling,
     rulingName: ruling ? PARTIES[ruling]?.name : null,
+    // İktidar yıpranması (politics.INCUMBENCY): yıl ve ham destek bedeli.
+    incumbency: { ...incumbencyOf(nation, world.turn ?? 0), max: INCUMBENCY.MAX, enabled: INCUMBENCY.enabled },
     bank,
     weekly: rate.weekly,
     perYear: rate.weekly * 52,
