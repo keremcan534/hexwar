@@ -711,7 +711,7 @@ function dossierActions({ screens, world, me, target, view, war, talksIn, vassal
       }
     } else if (!vassal && !overlord) {
       accord.push(tile({
-        act: 'ally', arg: id, icon: diplomacyArt('alliance', 'sm'), label: 'Propose alliance', cost: 'free', note: 'mutual defence',
+        act: 'ally', arg: id, icon: diplomacyArt('alliance', 'sm'), label: 'Ally', title: 'Propose alliance', cost: 'free', note: 'mutual defence',
         ...verdictOf(v.ally, v.ally.blockers, 'accepts'),
         tipText: `${v.ally.sentence}\nAn attack on one becomes a call to the other.`,
       }));

@@ -176,6 +176,9 @@ body.settings-over-menu #menu :is(.mm-column, .mm-ideology) {
   overflow: hidden;
   color: var(--mm-gilt);
   font: 400 clamp(32px, 2.5vw, 46px)/1.08 var(--font-display);
+  /* Taşma gizli: satır 1.08 olunca "g" ve "p" kuyruğu kesiliyordu. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
   letter-spacing: 0.015em;
   text-overflow: ellipsis;
   white-space: nowrap;
