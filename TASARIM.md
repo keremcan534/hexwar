@@ -693,20 +693,33 @@ Ayar geçmişi (CRISIS1 / CRISIS2, 2026-11-29):
   (7/39), kabul 26, uzlaşma 1, geri adım 3, sönen 2; çözümler: soydaşa devir 8, etnik sınır 9, nüfus
   mübadelesi 7, salıverme 3. Kriz yoluyla el değiştiren province 32 / 24, taşınan insan 0.3 M / 14.3 M
   (yolda %3). Ulus none ↔ açık: 62 ↔ 63, 60 ↔ 65 (toplam +6, bantta). Savaş + kriz payı farkı
-  +4.5 puan (+4.7 / +4.3): iki tohumda ±4 eşiğinin hemen üstündeydi; altı tohumla kapandı (aşağıda).
-- **Altı tohum + kaos tabanı** (2026-12-02, CRISIS1-6 × 30 yıl, üç kol: açık, `none`, placebo =
-  `none` + `HX_PLACEBO=1`; `CRISIS_PLACEBO=1 npm run audit:crises -- 30 CRISIS1,…,CRISIS6`; ağaçta
-  §21 dış el de vardı). İki koşu (arada başka oturumların değişiklikleri girdi): savaş + kriz payı
-  farkı ortalaması **+2.04** puan (tohum başına −2.1…+5.9; placebo −4.0…+3.0) ve **+0.09** puan
-  (−6.6…+3.7; placebo −8.0…+4.2): ±4 içinde ve tohum gürültüsünün içinde; +4.5 iki tohumun
-  tesadüfüydü. Kriz 30 yılda 19/14/19/21/20/8 (ortalama 16.8; CRISIS6 sakin bir dünya, kıvılcım
-  ısısı 86'yı geçmedi), savaşa dönen %25.7. **Ulus farkı doğumdan gelir:** sonda +31 ulus (ilk koşu
-  +40), ama ölen ulus farkı −4 (126 ↔ 130): kriz yıkılmayı azaltmıyor; doğan ulus +27 (115 ↔ 88) ve
-  halkın kendi devletine geçen province %40 fazla (519 ↔ 372). Salıverme ve parçalanmanın yanında
-  kriz savaşını kaybeden ev sahibinin halkları yenilgi şokuyla kopuyor (§10): Kerem'in "salınma,
-  imparatorluğun parçalanması" isteğinin ta kendisi. Kabul bu yüzden ayrıldı: ±8 bandı silinme
-  bekçisidir ve ölen ulus farkına uygulanır, doğan fark ayrı yazılır; sıklık bandı tohum
-  ortalamasına uygulanır, bandın dışındaki tohum LOW bulgu olarak yazılır.
+  +4.5 puan (+4.7 / +4.3): iki tohumda ±4 eşiğinin hemen üstündeydi; donmuş kodla altı tohumda +1.9 (aşağıda).
+- **Altı tohum, donmuş kod** (2026-12-02; CRISIS1-6 × 30 yıl; d53512b + söz düzeltmesi, kod ayrı
+  klasöre kopyalandı, öteki oturumlar ölçümü değiştiremez; tohum başına 1 açık ve 4 kapalı koşu: `none` ve `HX_PLACEBO=1/2/3`).
+  Fark ± standart hata:
+
+  | Ölçü | Kapalı | Açık | Fark | Yorum |
+  |---|---|---|---|---|
+  | Savaş + kriz payı | %12.1 | %14.0 | +1.9 ± 0.7 puan | küçük ama gerçek, ±4 içinde |
+  | El değiştiren toprak (hepsi) | %31.6 | %33.6 | +2.0 ± 1.5 puan | gürültüden ayrılmıyor |
+  | Savaş sayısı | 130 | 156 | +26 ± 4 | krizler dünyayı %20 daha savaşçı yapar; Kerem 2026-12-03: "kalsın" |
+  | Doğan ulus | 19.3 | 19.2 | −0.2 ± 2.1 | etki yok |
+  | Ölen ulus | 22.3 | 22.7 | +0.3 ± 1.2 | etki yok |
+  | Sonda ulus | 62.5 | 62.0 | −0.5 ± 2.6 | etki yok |
+
+  Kriz 30 yılda 12-19 (ortalama 16.7), savaşa dönen %30. Önceki iki koşuyla **kıyaslanmaz**: ağaç koşu
+  sırasında değişiyordu, tohum başına tek kapalı koşu vardı ve kod farklıydı (iktidar yıpranması ve söz
+  düzeltmesi yoktu). Oradaki "+27 doğan ulus" bu kodda çıkmıyor; eski kodda gerçek miydi bilinmiyor,
+  ona yazılan neden (kriz savaşını kaybeden devletin halkları kopuyor) hiç ölçülmemişti. Doğum kanalı sayıldı: kriz
+  savaşı vermiş devletten kopuş 21, öteki kopuş 64; krizsiz dünyada toplam 95, yani kriz kopuşu
+  artırmıyor. Krizin kendi çözümüyle doğan devlet 6 tohumda 4.
+- **Söz tutulur** (2026-12-02, `npm run audit:crises-player`): savaşa dönen krizlerde destekçi
+  sözlerinin yarısı boşa gidiyordu (39/78, CRISIS1/3/4): bir ülkeye aynı anda en çok 3 ülke
+  saldırabilir, tarafa 5 destekçi alınıyor, ateşkesi ya da tarafsızlığı olan da söz veriyordu.
+  Şimdi taraf başına 2 destekçi (oyuncu dolu tarafa da girer ve savaşta önce onun sözü işlenir),
+  tutulamayacak söz alınmaz (`pledgeBlockers`), tutulamayan söz oyuncuya duyurulur. Sonra 64/67.
+- **Kapalı kol birebir** (2026-12-02): `CRISIS_ARMS=none` dünyasının kaydı, kriz çağrısı koddan
+  silinmiş oyununkiyle aynı (7527904'te; CRISIS1 ve CRISIS3 × 12 yıl, 160×96, sha1 ve tur zarı).
 - Seyrek kalanlar (60 kampanya yılında): imparatorluk krizi 0-1 (sarsılan, savaşta olmayan, iki
   hareketi Direniş'te imparatorluk ve ona kinli hazır bir büyük güç ister), kimliğin silinmesi 0-1,
   dağıtma ve başka kıtaya iskân 0 (YZ kapısı dar; oyuncu ev sahibi olarak seçebilir).
@@ -879,7 +892,7 @@ bayt bayt aynı. Tür başına tavan 2-3 (ev ödevi testi: ülke sayısıyla bü
    soydaş onun davasını açmaz (kıvılcım ×0.5, krizde davacı olamaz); halkın huzursuzluğu −%10,
    iki taraf +15; on yıl. İhlalde antlaşma düşer, soydaşa −40 ve 52 haftalık gerekçe. *YZ:* hareketi
    Agitation'a varmış halkın zayıf soydaşı önerir, ev sahibi korkusuna göre tartar. *Testler:* ✓ ✓;
-   gürültü kriz sayısıyla (§19'un iki tohumluk +4.5 puanı altı tohumla kapandı: +2.0 / +0.1).
+   gürültü kriz sayısıyla (§19'un iki tohumluk +4.5 puanı donmuş kodla altı tohumda +1.9 ± 0.7).
 9. **Nüfus mübadelesi** (Lozan 1923, Neuilly 1919). Barışta, iki komşu birbirindeki halklarını
    değişir (krizin çözümüyle aynı kod: yolda %3, istikrar −5 bir yıl). 30 SG; hüküm iki tarafın
    hareket baskısı ve payı. *YZ:* karşılıklı Agitation'lı azınlık çiftlerinde, nadiren. *Testler:*
@@ -1004,5 +1017,8 @@ paktlar, gerekçeler, geçiş izni) silinmiyordu; aynı halk yeniden devlet kuru
 yalnız kendi listesini boşaltıyor, ittifak tek taraflı kalıyordu. §21'den önce de vardı (9d53314'te aynı
 sahne aynı sonuç). STAT2 etkin koşusunda izlendi: devlet 77, 313'te müttefik, 533'te öldü, 815'te doğdu;
 227 simetri ihlali. Düzeltme `relations.dropTiesTo` (awaken çağırır): aynı koşuda 227 → 0.
-Açık (koddan okundu, oyunda denenmedi): ölü müttefik, devleti yeniden doğana dek oyuncunun iki ittifak yerinden birini tutar ve ekranda
-görünmediği için bozulamaz (`reviewAlliances` oyuncuyu atlar).
+Ölü ortak oyuncunun yerini boşaltır (`alliances.freeDeadSeats`, haftalık; YZ'de çeyreklik tarama zaten
+çözüyordu): önce yıkılan müttefik iki ittifak yerinden birini, yıkılan pakt ortağı da pakt yerini tutuyordu
+(SMOKE1 ve BORDER2 sahnesi; 32 hafta sonra hâlâ doluydu, şimdi iki haftada boş). Eski kayıtla denenmedi.
+Bu bölümün sayıları birleştirmeden ÖNCEKİ koddandır (7527904); iktidar yıpranması ve kriz sözü düzeltmesi
+eklendikten sonra §21 yeniden ölçülmedi.

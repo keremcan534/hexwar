@@ -351,7 +351,9 @@ iç hareketinin (`movements.js`) başka bir devletin davası olması. Model `src
 (dört Codex fotoğrafı `assets/ui/crisis/`, `scripts/art/crisis-globe.py`). Kol `CRISIS_ARMS=none`
 (ya da `world.crisisArms`) krizleri kapatır, parmak izi krizlerden öncekiyle aynı kalır. Vahşet
 soyuttur: toptan yok etme yok, "kimliğin silinmesi" zorla asimilasyondur. Ölçü `npm run audit:crises`
-(160×96, 2 tohum × 30 yıl, açık/none eşli) ve `--roundtrip` (krizli dünyada kayıt + determinizm).
+(160×96, 2 tohum × 30 yıl, açık/none eşli) ve `--roundtrip` (krizli dünyada kayıt + determinizm);
+oyuncunun eylemleri `npm run audit:crises-player TOHUM`. Uzun ölçümü ağacın KOPYASINDA koş: koşu
+sürerken değişen ağaç 2026-12-02'de iki kez yanlış sonuç verdi.
 
 Diplomasi seçenekleri (2026-12-02, TASARIM §21; Kerem: "seçenekler çok az, daha fazla diplomatik
 content"): ticaret antlaşması, sübvansiyon, silah yardımı (satış/ödünç), askerî geçiş, arabuluculuk,

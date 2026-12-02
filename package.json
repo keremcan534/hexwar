@@ -46,6 +46,7 @@
     "audit:diplomacy": "node scripts/audit/diplomacy-audit.mjs",
     "audit:statecraft": "node scripts/audit/statecraft-audit.mjs",
     "audit:crises": "node scripts/audit/crisis-audit.mjs",
+    "audit:crises-player": "node scripts/audit/crisis-player-audit.mjs",
     "audit:policies": "node scripts/audit/policy-audit.mjs",
     "audit:programme": "node scripts/audit/programme-audit.mjs",
     "audit:leaders": "node scripts/audit/leader-audit.mjs",

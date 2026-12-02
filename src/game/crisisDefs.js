@@ -57,7 +57,9 @@ export const CRISIS = {
 
   /** Tarafın gücü: lider tam, destekçi bu ağırlıkla (WAR_GATE.ALLY_WEIGHT ile aynı ruh). */
   SUPPORTER_WEIGHT: 0.5,
-  MAX_SUPPORTERS: 5,
+  // Lider + 2 = diplomacy.MAX_ATTACKERS_ON_TARGET (3): fazlası savaşta kapıda kalır.
+  // 5 iken savaşa dönen krizlerde sözlerin yarısı tutulmuyordu (39/78; ölçüldü).
+  MAX_SUPPORTERS: 2,
   /** Hesaplaşmada savaş için davacı tarafının karşı tarafa oranı. */
   SHOWDOWN_RATIO: 0.85,
   /** Soydaş, ev sahibinin bu katı kadar güçlüyse davayı kendisi açar; değilse hamisinin arkasına geçer. */

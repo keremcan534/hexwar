@@ -27,7 +27,6 @@ import {
   COSTS, COUNTERS, CRISIS, CRISIS_ARMS_ENV, CRISIS_KINDS, HARSH_AI, LADDERS, MIDDLE, RESOLUTIONS, SPARK,
 } from './crisisDefs.js';
 import { atWar, declareWar, hostile, nationStrength, overlordOf, relation, warBlockers } from './diplomacy.js';
-import { isAllied } from './alliances.js';
 import {
   deed, defendersOf, minorityPledge, napOf, noteDiplomacy, propagandaOn, regardOf, removeTreaty,
 } from './relations.js';
@@ -586,6 +585,8 @@ function openCrisis(game, fp, turn, ctx, cache) {
     conceded: 0,
     log: [],
   };
+  // Hamisinin arkasına geçen soydaş da söz verir: savaşamayacaksa saflarda sayılmaz.
+  crisis.pro = crisis.pro.filter((id) => !pledgeBlockers(world, crisis, id, 'pro', turn).length);
   const ladder = ladderOf(world, crisis);
   if (!ladder.length) return false;
   // Umutsuz dava açılmaz: katılımlar dahil davacı tarafı karşı tarafın MIN_OPEN_RATIO
@@ -755,6 +756,7 @@ function joinPicks(game, crisis, cache) {
     // Kendi tarafının liderine düşman olan katılmaz.
     const lead = side === 'pro' ? crisis.backer : crisis.host;
     if (hostile(world, nation.id, lead)) continue;
+    if (pledgeBlockers(world, crisis, nation.id, side, turn).length) continue;
     picks[side].push({ id: nation.id, s: strengthOf(world, cache, nation.id), lean });
   }
   const out = { pro: [], con: [] };
@@ -1039,17 +1041,40 @@ function startWar(game, crisis) {
   if (!ok) return false;
   const warAt = relation(world, backer.id, host.id)?.warAt;
   const joined = { pro: [], con: [] };
-  for (const id of crisis.pro) {
+  // Çullanma tavanı doluysa son YZ destekçisi dışarıda kalır, oyuncunun sözü değil.
+  const order = (list) => [...list].sort((a, b) => (b === player) - (a === player));
+  const broken = [];
+  for (const id of order(crisis.pro)) {
     const nation = world.nations[id];
-    if (!nation?.alive || hostile(world, id, host.id)) continue;
+    if (!nation?.alive) continue;
+    if (hostile(world, id, host.id)) { joined.pro.push(id); continue; }
+    // Kendi gerekçesi varsa (reddedilen talep, §21) krizinki onu silmesin.
+    const own = (nation.treaties ?? []).filter((t) => t.type === 'CB' && t.partner === host.id);
     grantCause(nation, host.id, turn, goal?.id ?? null, crisis.id);
     if (declareWar(game, id, host.id, { reason: 'demand', goal: goal?.id ?? null, manual: id === player })) joined.pro.push(id);
+    else broken.push(id);
     removeTreaty(nation, 'CB', host.id);
+    if (own.length && !hostile(world, id, host.id)) nation.treaties.push(...own);
   }
-  for (const id of crisis.con) {
+  // Ev sahibinin müttefiki de söz vermişse doğrudan girer: çağrı kuyruğuna bırakılınca
+  // çağrıyı reddedip sözünü bozabiliyordu.
+  for (const id of order(crisis.con)) {
     const nation = world.nations[id];
-    if (!nation?.alive || hostile(world, id, backer.id) || isAllied(nation, host.id)) continue;
+    if (!nation?.alive) continue;
+    if (hostile(world, id, backer.id)) { joined.con.push(id); continue; }
     if (declareWar(game, id, backer.id, { reason: 'alliance', warAt, calledBy: host.id, manual: id === player })) joined.con.push(id);
+    else broken.push(id);
+  }
+  count(crisisState(world), 'pledgesKept', joined.pro.length + joined.con.length);
+  count(crisisState(world), 'pledgesBroken', broken.length);
+  for (const id of broken) note(crisis, turn, `${nameOf(world, id)} could not enter the war.`);
+  if (broken.includes(player)) {
+    announce(game, world.nations[player], {
+      kind: 'DIPLOMACY', tier: TIER.MAJOR, key: `crisis-pledge-${crisis.id}`,
+      title: 'We could not keep our pledge',
+      detail: `The crisis over the ${peopleName(world, crisis.culture)} went to war, but we may not declare it: ${
+        warBlockers(world, player, crisis.con.includes(player) ? backer.id : host.id, turn, 'alliance').join(' · ') || 'the war has no room for us'}.`,
+    });
   }
   count(crisisState(world), 'warJoiners', joined.pro.length + joined.con.length);
   close(game, crisis, 'war', null, { joined });
@@ -1425,6 +1450,20 @@ export function roleOf(crisis, id) {
   return null;
 }
 
+/**
+ * Sözün kapısı: krizde bu tarafa geçen ulus savaşta karşı lidere savaş açabilmeli.
+ * Yokken savaşa dönen krizlerde 78 sözün 39'u tutulmadı (CRISIS1/3/4 × 25 yıl, 160×96;
+ * ölçüldü): çullanma tavanı 3'ken tarafa 5 destekçi alınıyor, ateşkesi, tarafsızlığı ya
+ * da garantisi olan da söz veriyordu. SG ve o anki saldırgan sayısı burada bakılmaz:
+ * gerekçe krizden gelir, tavanı MAX_SUPPORTERS tutar.
+ */
+export function pledgeBlockers(world, crisis, id, side, turn = world.turn ?? 0) {
+  const foe = side === 'pro' ? crisis.host : crisis.backer;
+  if (hostile(world, id, foe)) return [];
+  return warBlockers(world, id, foe, turn, side === 'pro' ? 'demand' : 'alliance')
+    .filter((reason) => !/political power|already at war with them/i.test(reason));
+}
+
 export function sideBlockers(world, crisis, nation, side) {
   if (!nation?.alive) return ['No nation'];
   if (crisis.closed) return ['The crisis is over'];
@@ -1434,7 +1473,9 @@ export function sideBlockers(world, crisis, nation, side) {
   if ((nation.power ?? 0) < CRISIS.SUPPORT_COST) out.push(`Needs ${CRISIS.SUPPORT_COST} political power`);
   const lead = side === 'pro' ? crisis.backer : crisis.host;
   if (hostile(world, nation.id, lead)) out.push(`We are at war with ${nameOf(world, lead)}`);
-  if (crisis[side].length >= CRISIS.MAX_SUPPORTERS) out.push('That side is full');
+  // Oyuncu dolu tarafa da girer: savaşta önce onun sözü işlenir (startWar).
+  if (crisis[side].length > CRISIS.MAX_SUPPORTERS) out.push('That side is full');
+  out.push(...pledgeBlockers(world, crisis, nation.id, side));
   return out;
 }
 

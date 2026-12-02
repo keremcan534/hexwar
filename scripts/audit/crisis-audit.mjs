@@ -98,8 +98,40 @@ function runOne(seed, arm, years, cols, rows) {
   let tensionMax = 0;
   let openWeeks = 0;
   const yearly = [];
+  // DOĞUM KANALI: her uyanan ulus hangi yoldan geldi. Neden tahmin edilmez, sayılır:
+  // krizin kendi çözümü / son 3 yılda kriz savaşı vermiş devletten kopuş / öteki kopuş /
+  // bırakma (halklar politikası, dominyon) / barış masası ve kalan.
+  const births = { crisis: 0, afterCrisisWar: 0, uprising: 0, release: 0, other: 0 };
+  const lastCrisisWar = new Map();
+  const closedSeen = new Set();
+  let wasAlive = world.nations.map((n) => Boolean(n.alive));
+  let wasOwner = world.provinces.map((p) => p.owner);
+  let uprisingsSeen = 0;
+  let releasesSeen = 0;
   for (let week = 0; week < years * 52; week++) {
     game.turns.endTurn();
+    const settledNow = new Set();
+    for (const c of world.crises?.history ?? []) {
+      if (closedSeen.has(c.id)) continue;
+      closedSeen.add(c.id);
+      if (c.outcome?.kind === 'war') for (const id of [c.host, c.backer, ...c.pro, ...c.con]) lastCrisisWar.set(id, week);
+      if (['release', 'partition', 'breakup', 'dismantle'].includes(c.outcome?.option)) settledNow.add(c.host);
+    }
+    for (const nation of world.nations) {
+      if (!nation.alive || wasAlive[nation.id]) continue;
+      const lands = world.provinces.filter((p) => p.owner === nation.id);
+      const from = lands.map((p) => wasOwner[p.id]).find((id) => id >= 0 && id !== nation.id) ?? -1;
+      if (settledNow.has(from)) births.crisis++;
+      else if ((world.uprisings ?? 0) > uprisingsSeen) {
+        if (week - (lastCrisisWar.get(from) ?? -Infinity) <= 156) births.afterCrisisWar++;
+        else births.uprising++;
+      } else if ((world.cultureReleases ?? 0) > releasesSeen) births.release++;
+      else births.other++;
+    }
+    wasAlive = world.nations.map((n) => Boolean(n.alive));
+    wasOwner = world.provinces.map((p) => p.owner);
+    uprisingsSeen = world.uprisings ?? 0;
+    releasesSeen = world.cultureReleases ?? 0;
     for (let a = 0; a < world.nations.length; a++) {
       for (let b = a + 1; b < world.nations.length; b++) {
         if (atWar(world, a, b)) wars.add(`${a}-${b}-${world.relations[a][b].since}`);
@@ -139,7 +171,7 @@ function runOne(seed, arm, years, cols, rows) {
     // Ulus farkının kaynağı: doğan (başta yok, sonda var) ve ölen (başta var, sonda yok).
     born: world.nations.filter((n, i) => n.alive && !aliveBefore[i]).length,
     died: world.nations.filter((n, i) => !n.alive && aliveBefore[i]).length,
-    stats: st.stats, open: st.open.length,
+    births, stats: st.stats, open: st.open.length,
     tensionMean: tensionSum / (years * 52), tensionMax, openWeeksShare: openWeeks / (years * 52),
     yearly, ms: Date.now() - t0,
     sample: st.history.slice(0, 8).map((c) => ({
@@ -232,6 +264,15 @@ console.log(table(results, [
   { label: 'birleşme province', get: (r) => r.union },
   { label: 'halkın kendi devletine', get: (r) => r.national },
   { label: 'ulus sonda', get: (r) => r.nationsAfter },
+  { label: 'el değiştiren (hepsi)', get: (r) => pct(r.changed / r.provinces) },
+]));
+console.log('  Doğum olayları (kampanya boyunca, yeniden doğan dahil), kol toplamı:');
+console.log(table(ARMS.map((arm) => ({ arm, rows: results.filter((r) => r.arm === arm) })), [
+  { label: 'kol', get: (a) => a.arm, right: false },
+  ...['crisis', 'afterCrisisWar', 'uprising', 'release', 'other'].map((k) => ({
+    label: { crisis: 'kriz çözümü', afterCrisisWar: 'kriz savaşı sonrası kopuş', uprising: 'öteki kopuş', release: 'bırakma', other: 'barış/kalan' }[k],
+    get: (a) => a.rows.reduce((sum, r) => sum + r.births[k], 0),
+  })),
 ]));
 
 // Kaos tabanı: aynı tohumda none ile placebo (none + tek zar) farkı. Krizin etkisi bu
@@ -280,19 +321,26 @@ sub('KABUL');
   else console.log(`  -> savaşa dönen ${pct(war)} (bant %15-45). DOĞRU.`);
   const dShare = pairs.map((p) => (warShare(p.a) + p.a.crisis / p.a.provinces - warShare(p.b)) * 100);
   const mean = dShare.reduce((a, b) => a + b, 0) / dShare.length;
-  // Placebo koşulduysa eşik kaos tabanının da dışında olmalı: ±4'ü aşan ama tohum başına
-  // placebo oynamasının içinde kalan fark gürültüdür.
-  const chaosMax = noise.length ? Math.max(...noise.map(Math.abs)) : 0;
-  if (Math.abs(mean) > 4 && Math.abs(mean) > chaosMax) finding('MEDIUM', 'sınır kartopu', 'savaş + kriz payı tabandan ±4 puan', `${mean.toFixed(2)} puan (${dShare.map((d) => d.toFixed(1)).join(', ')})${noise.length ? `; placebo en çok ±${chaosMax.toFixed(1)}` : ''}`);
-  else console.log(`  -> savaş + kriz payı farkı ${mean.toFixed(2)} puan (±4${noise.length ? `; placebo en çok ±${chaosMax.toFixed(1)}` : ''}). DOĞRU.`);
-  // Ulus bandı SİLİNME bekçisidir (diplomasi ölçüsünün ±8'i): ölen ulus farkına uygulanır.
-  // Doğan ulus krizin amacıdır (salıverme, savaştan sonra halkın kendi devleti) ve ayrı yazılır.
-  const dDied = pairs.reduce((sum, p) => sum + (p.a.died ?? 0) - (p.b.died ?? 0), 0);
-  const dBorn = pairs.reduce((sum, p) => sum + (p.a.born ?? 0) - (p.b.born ?? 0), 0);
-  const dNations = pairs.reduce((sum, p) => sum + p.a.nationsAfter - p.b.nationsAfter, 0);
-  if (Math.abs(dDied) > 8) finding('MEDIUM', 'ulus silinmesi', 'ölen ulus toplamı ±8', `${dDied} (doğan ${dBorn >= 0 ? '+' : ''}${dBorn}, sonda ${dNations >= 0 ? '+' : ''}${dNations})`);
-  else console.log(`  -> ölen ulus farkı ${dDied} (±8). DOĞRU. Doğan ${dBorn >= 0 ? '+' : ''}${dBorn}, sonda ${dNations >= 0 ? '+' : ''}${dNations} ulus (halkların kendi devletleri).`);
+  // Eşik sıkıdır: gürültü payı düşülmez. Gürültünün kendisi yukarıdaki tabloda durur.
+  if (Math.abs(mean) > 4) finding('MEDIUM', 'sınır kartopu', 'savaş + kriz payı tabandan ±4 puan', `${mean.toFixed(2)} puan (${dShare.map((d) => d.toFixed(1)).join(', ')})`);
+  else console.log(`  -> savaş + kriz payı farkı ${mean.toFixed(2)} puan (±4). DOĞRU.`);
+  // Ulus sayısı aynı tohumda, krizsiz koşular arasında bile ±6 oynar (4 kapalı koşu/tohum,
+  // 2026-12-02): ±8 toplam bandı tek başına şansı bulgu sayardı. Bulgu için fark hem bandın
+  // hem tohumlar arası standart hatanın iki katının dışında olmalı. Taban, kapalı kolların
+  // (none + varsa placebo) ortalamasıdır.
+  for (const [label, key] of [['ulus sayısı', 'nationsAfter'], ['ölen ulus', 'died'], ['doğan ulus', 'born']]) {
+    const diffs = SEEDS.map((seed) => {
+      const offRows = [...off, ...placebo].filter((r) => r.seed === seed);
+      return on.find((r) => r.seed === seed)[key] - offRows.reduce((sum, r) => sum + r[key], 0) / offRows.length;
+    });
+    const total = diffs.reduce((a, b) => a + b, 0);
+    const m = total / diffs.length;
+    const se = diffs.length > 1 ? Math.sqrt(diffs.reduce((a, d) => a + (d - m) ** 2, 0) / (diffs.length - 1) / diffs.length) : 0;
+    const text = `toplam ${total.toFixed(1)}, tohum başına ${m.toFixed(2)} ± ${se.toFixed(2)}`;
+    if (Math.abs(total) > 8 && Math.abs(m) > 2 * se) finding('MEDIUM', label, 'toplam ±8 ya da 2 standart hata içinde', text);
+    else console.log(`  -> ${label} farkı ${text}. DOĞRU.`);
+  }
 }
 
-console.log(`CRISES_JSON ${JSON.stringify(results.map((r) => ({ seed: r.seed, arm: r.arm, stats: r.stats, war: +(warShare(r) * 100).toFixed(2), crisis: +(r.crisis / r.provinces * 100).toFixed(2), nations: [r.nationsBefore, r.nationsAfter], born: r.born, died: r.died, union: r.union, national: r.national, wars: r.wars })))}`);
+console.log(`CRISES_JSON ${JSON.stringify(results.map((r) => ({ seed: r.seed, arm: r.arm, stats: r.stats, war: +(warShare(r) * 100).toFixed(2), crisis: +(r.crisis / r.provinces * 100).toFixed(2), nations: [r.nationsBefore, r.nationsAfter], born: r.born, died: r.died, births: r.births, changed: +(r.changed / r.provinces * 100).toFixed(2), tensionMax: r.tensionMax, union: r.union, national: r.national, wars: r.wars })))}`);
 process.exit(reportFindings() > 0 ? 1 : 0);
