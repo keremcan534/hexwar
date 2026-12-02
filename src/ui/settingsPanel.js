@@ -190,10 +190,10 @@ export class SettingsPanel {
         write: (v) => game.theme?.set(v),
       },
       {
-        id: 'accent', tab: 'display', sec: 'Picture', label: 'Accent colour', kind: 'choice', def: 'brass', stored: false,
-        choices: [{ v: 'brass', label: 'Brass' }, { v: 'steel', label: 'Steel blue' }, { v: 'silver', label: 'Silver' }, { v: 'verdigris', label: 'Verdigris' }],
+        id: 'accent', tab: 'display', sec: 'Picture', label: 'Accent colour', kind: 'choice', def: 'bronze', stored: false,
+        choices: [{ v: 'bronze', label: 'Bronze' }, { v: 'steel', label: 'Steel blue' }, { v: 'silver', label: 'Silver' }, { v: 'verdigris', label: 'Verdigris' }],
         tip: 'The metal of buttons, frames and highlights. Warnings, map and pictures keep their colours.',
-        read: () => game.theme?.accent?.() ?? 'brass',
+        read: () => game.theme?.accent?.() ?? 'bronze',
         write: (v) => game.theme?.setAccent?.(v),
       },
       {

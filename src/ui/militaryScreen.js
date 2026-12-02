@@ -142,13 +142,8 @@ function leaderRow(leader, selected) {
     title="${esc(`${leader.rank} ${leader.name} — ${traits}`)}">
     <i class="mil-portrait has-art" aria-hidden="true">${subayPortresi(leader)}</i>
     <span class="mil-leader-text">
-      <b>${esc(leader.name)}</b>
-      <small>${leader.traits.map((trait) => `${traitArt(trait.id)}${esc(trait.name)}`).join(' · ') || 'no traits'}</small>
-    </span>
-    <span class="mil-leader-side">
-      <em class="mil-stars">${starRow}</em>
-      ${stance}
-      <small>${esc(leader.assignment)}</small>
+      <span class="mil-leader-name"><b>${esc(leader.name)}</b><em class="mil-stars">${starRow}</em>${stance}</span>
+      <small>${leader.traits.map((trait) => `${traitArt(trait.id)}${esc(trait.name)}`).join(' · ') || 'no traits'}<span class="mil-leader-post"> · ${esc(leader.assignment)}</span></small>
     </span>
   </button>`;
 }
@@ -282,7 +277,7 @@ function commandColumn(state, roster, looseByBranch, trainCost, canTrain, mobili
     data-military-auto="${key}" aria-pressed="${on}"${tipAttr({ text: `${label}
 ${note}` })}>
     <span class="mil-switch-text"><b>${esc(label)}</b><small>${esc(line)}</small></span>
-    <span class="auto-pill${on ? ' on' : ''}" aria-hidden="true"><i class="auto-led"></i>AUTO <b>${on ? 'ON' : 'OFF'}</b></span>
+    <span class="auto-pill${on ? ' on' : ''}" aria-hidden="true"><i class="auto-led"></i><b>${on ? 'ON' : 'OFF'}</b></span>
   </button>`;
 
   return `<aside class="mil-col mil-command">
@@ -297,10 +292,10 @@ ${note}` })}>
           alanının dışına düşüyordu (yedek kartı, kadro anahtarları). */''}
     <div class="mil-command-actions">
       <div class="mil-switches">
-      ${toggle('autoCreate', 'Auto-create leaders', roster.options.autoCreate,
+      ${toggle('autoCreate', 'Auto-create', roster.options.autoCreate,
     'The staff renews itself: retirements are replaced, the corps grows with the army and idle officers'
     + ' retire when it shrinks. New officers are paid from the development fund.', 'staff grows and shrinks with the army')}
-      ${toggle('autoAssign', 'Auto-assign leaders', roster.options.autoAssign,
+      ${toggle('autoAssign', 'Auto-assign', roster.options.autoAssign,
     'Every division without a commander is handed to the least burdened officer each week.', 'loose divisions get a commander')}
       </div>
       ${branch === 'navy' ? '' : `<div class="mil-theater" role="group" aria-label="All commands">

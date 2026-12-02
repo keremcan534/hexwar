@@ -1,0 +1,287 @@
+/* src/ui/proximity.css — YAKINLIK (2026-12-02, Kerem: "bir sayı direkt ismin yanında yazması
+   gerekirken ekranın diğer tarafında").
+
+   Tek kural: bir adın sayısı adın hemen sağındadır (4-10 px), çubuk sayıdan SONRA gelir, başlığın
+   düğmesi ve bedeli başlığın yanındadır. Artan genişliği yalnız bilgi taşıyan çubuk ya da satır
+   sonundaki boşluk alır; ad ile sayının arası asla. Alt alta satırlar sütunlarını PAYLAŞIR
+   (subgrid): ad sütunu en uzun ad kadardır.
+   Kaplama katmanının sonunda yüklenir; ölçü scripts/ui/proximity.plan.mjs. */
+
+/* --- Panel başlığı: düğme, bedel ve not başlığın yanında ------------------- */
+.k-head-r { margin-left: 6px; }
+.k-head .k-head-note { margin-left: 0; }
+.nov-head h4 { flex: 0 1 auto; }
+.nov-head > .nov-link, .nov-head > .nov-head-note { margin-left: 4px; }
+.screen .mil .mil-band, .mil-band { justify-content: flex-start; }
+.mil-band em { text-align: left; }
+.mil-viewbar > em { margin-left: 4px; }
+
+/* --- Economy ---------------------------------------------------------------- */
+/* Fatura: simge · ad · haftalık borç · tavandaki payı (çubuk artan yeri alır). */
+.ec-bills { grid-template-columns: 22px max-content max-content minmax(60px, 1fr); column-gap: 12px; }
+.screen .ec-cols .ec-brow { grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+.screen .ec-cols .ec-brow > :nth-child(5) { display: initial; }
+.ec-brow > .ec-bval { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.ec-brow > .ec-bval small { color: var(--text-mute); font-size: 11.5px; font-weight: 500; }
+.ec-brow.idle > .ec-bval { color: var(--text-faint); font-weight: 400; }
+.ec-brow.head > span { white-space: nowrap; }
+.ec-ceil { gap: 8px; }
+.ec-ceil > b { min-width: 0; text-align: left; }
+.ec-ceil > em { order: 1; min-width: 0; text-align: left; white-space: nowrap; }
+.ec-ceil > .k-meter { order: 2; flex: 1; }
+/* Fon: kasadaki ile sıradaki kademe yan yana iki künye; ikisi de sola yaslı. */
+.ec-fund-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 32px; }
+.ec-fund-next { text-align: left; }
+/* Akış: simge · ad · değer · çubuk; sütunlar kol içinde ortak. */
+.ec-flow-col { display: grid; grid-template-columns: 20px max-content max-content minmax(0, 1fr); align-content: start; column-gap: 8px; min-width: 0; }
+.ec-flow-col > small { grid-column: 1 / -1; }
+.ec-flow-col > .ec-flow { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+.ec-flow b { text-align: right; }
+
+/* --- Factories --------------------------------------------------------------- */
+/* Verim: sayı önce, çubuk sonra ve sınırlı; artan genişlik satırın sonuna. */
+.pl-eff > b { order: -1; min-width: 34px; text-align: left; }
+.pl-eff .k-meter { max-width: 150px; }
+@media (min-width: 1366px) {
+  .pl-row { grid-template-columns: 150px 262px 60px 200px 78px 52px 118px minmax(210px, 1fr); }
+}
+@media (min-width: 1600px) {
+  .pl-row { grid-template-columns: 168px 300px 64px 220px 84px 60px 130px minmax(240px, 1fr); }
+}
+
+/* Formül: kutular içerik kadar; üç terimli satır 160 px'lik kutularla esnemez. */
+.ec-chainrow .k-pill { flex: 0 1 auto; min-width: 74px; padding-left: 12px; padding-right: 12px; }
+.pl-prihead { justify-content: flex-start; }
+/* Henüz açılmamış hatlar: resim ve ad tek satır, düğme satırına sığar. */
+.pl-locked-sum .pl-lock-list > .k-btn { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; min-height: 0; height: 26px; padding: 0 9px; }
+
+/* --- Trade -------------------------------------------------------------------- */
+.k-cover > b { order: -1; text-align: left; }
+
+/* --- Military ------------------------------------------------------------------ */
+/* Subay: ad + yıldız bir satır, huy + görev ikinci satır; sağda ayrı sütun yok. */
+.mil-leader { grid-template-columns: 40px minmax(0, 1fr); }
+.mil-leader-name { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.mil-leader-name > b { min-width: 0; }
+.mil-leader-name > em { flex: none; }
+.mil-leader-text .mil-leader-post { color: var(--text-dim); }
+.mil-leader.is-idle .mil-leader-text .mil-leader-post { color: var(--amber); }
+/* Alay ölçüsü: ad · sayı · çubuk. */
+.screen .mil-sbar { grid-template-columns: max-content 21px 60px; gap: 5px; }
+.screen .mil-sbar > em { order: 1; text-align: left; color: var(--text); font-weight: 600; font-size: 12px; }
+.screen .mil-sbar > i { order: 2; }
+/* Depo: simge · ad · hazır · haftalık; dört sütun ortak, boşluk en sağda. */
+.screen .mil-queue .mil-eqs { display: grid; grid-template-columns: 26px max-content max-content minmax(0, 1fr); column-gap: 10px; }
+.screen .mil-queue .mil-eqs > .mil-band { grid-column: 1 / -1; }
+.screen .mil-queue .mil-eq { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+.screen .mil-queue .mil-eq-num, .screen .mil-queue .mil-eq-rate { text-align: left; white-space: nowrap; }
+
+/* --- Population ------------------------------------------------------------------ */
+.k-unify > b { order: 1; }
+.k-unify > .k-meter { order: 2; }
+.k-unify-sub { justify-content: flex-start; gap: 6px 24px; }
+.k-urow { grid-template-columns: max-content max-content max-content max-content; justify-content: start; gap: 12px; }
+.k-urow-ratio { text-align: left; }
+.k-homes { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; }
+.k-home-row { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+.k-home-who { justify-content: flex-start; max-width: 190px; }
+.k-proclaim { grid-template-columns: auto minmax(0, max-content) auto; justify-content: start; gap: 18px; }
+
+/* --- Technology -------------------------------------------------------------------- */
+.tq-queue-empty { flex: none; }
+.tq-queue ol { flex: 0 1 auto; }
+
+/* --- Chronicle ---------------------------------------------------------------------- */
+.chron3 .chron-powers, .chron-powers { display: grid; grid-template-columns: 22px 30px max-content max-content minmax(60px, 1fr); column-gap: 8px; row-gap: 2px; }
+.chron-power { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+.chron-power > .chron-bar { order: 2; }
+.chron-power > span:last-child { order: 1; color: var(--text); font-weight: 600; }
+
+/* --- Cultures ------------------------------------------------------------------------- */
+.k-people-head > span:not(.k-pol-btn) { flex: none; }
+.k-people-head > .k-pol-btn { margin-left: 6px; }
+/* Basamak: ne yapılacağı ile düğmesi yan yana; düğmeler en uzun açıklamanın sağında hizalı. */
+.screen .k-peoplecard > .k-body { display: grid; grid-template-columns: fit-content(calc(100% - 144px)) max-content minmax(0, 1fr); column-gap: 20px; align-content: start; }
+.screen .k-peoplecard > .k-body > * { grid-column: 1 / -1; min-width: 0; }
+.screen .k-peoplecard > .k-body > .k-pol-act { grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+/* Halk satırı beş sütun: politika damgası hareket sütununda; altıncı sütun panelin dışında kalıyordu. */
+.k-cult3 .k-prow { grid-template-columns: minmax(146px, 1.3fr) 88px 64px 68px minmax(84px, 0.8fr); }
+.k-focus-foot > span { flex: none; }
+.k-focus-row { grid-template-columns: 20px max-content max-content 22px; justify-content: start; gap: 8px; }
+
+/* --- Politics --------------------------------------------------------------------------- */
+.k-pol3 .k-law-main { grid-template-columns: 86px minmax(0, 1fr); }
+/* Parti: tek satır — ad · oy · etkiler · atama. Oy çubuğu düştü: meclis yayı aynı payı gösteriyor. */
+.screen .k-pol3 .k-parties { display: grid; grid-template-columns: 4px max-content max-content minmax(0, 1fr) max-content; gap: 5px 10px; }
+.screen .k-pol3 .k-party { grid-column: 1 / -1; grid-template-columns: subgrid; grid-template-rows: auto; column-gap: inherit; row-gap: 0; min-height: 38px; padding-right: 8px; }
+.screen .k-pol3 .k-party-color { grid-column: 1; grid-row: 1; }
+.screen .k-pol3 .k-party-name { display: block; grid-column: 2; grid-row: 1; white-space: nowrap; }
+.screen .k-pol3 .k-party-name > .k-badge { display: none; }
+.screen .k-pol3 .k-party-sup { grid-column: 3; grid-row: 1; }
+.screen .k-pol3 .k-party-sup > .k-meter { display: none; }
+.screen .k-pol3 .k-party-sup > b { min-width: 0; font-size: 14px; text-align: left; }
+.screen .k-pol3 .k-party .k-party-fx { grid-column: 4; grid-row: 1; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-width: 0; margin: 0; }
+.screen .k-pol3 .k-party .k-party-fx .k-fx { margin: 0; }
+.screen .k-pol3 .k-party-acts { grid-column: 5; grid-row: 1; align-items: center; justify-content: flex-end; }
+.screen .k-pol3 .k-party-acts .k-badge { margin: 0; }
+/* Karar: bedel adın SOLUNDA etiket gibi; ad ile arasında boşluk kalmaz. */
+.k-pol3 .k-dec.card { grid-template-columns: 38px minmax(0, 1fr); gap: 1px 9px; padding-left: 6px; }
+.k-pol3 .k-dec.card > .k-dec-cost { grid-column: 1; grid-row: 1 / 3; }
+.k-pol3 .k-dec.card > b, .k-pol3 .k-dec.card > .k-dec-fx { grid-column: 2; }
+
+/* --- Programme ----------------------------------------------------------------------------- */
+.prg-sec-head { grid-template-columns: 42px max-content max-content; justify-content: start; }
+.prg-sec-meta { grid-template-columns: max-content minmax(0, 1fr); }
+.prg-sec-meta > small { order: -1; }
+.screen .prg-inspector .k-btn:has(> kbd), .screen .tq-inspector .k-btn:has(> kbd) { justify-content: center; gap: 8px; }
+
+/* --- Nation overview ------------------------------------------------------------------------- */
+.nov-rel-cols { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 16px; align-content: space-evenly; }
+.nov-rel { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+.nov-rel b { justify-content: flex-start; gap: 7px; }
+/* Ulusun hâli: iki sütun; her hücrede simge · ad · değer bitişik. Hedef alt satırın bütünü. */
+.nov-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)) auto; column-gap: 20px; }
+.nov-row { grid-template-columns: 18px max-content minmax(0, 1fr); gap: 9px; }
+.nov-row > b { font-weight: 600; text-align: left; }
+.nov-row:nth-child(2) { border-top: 0; }
+.nov-row.is-goal { grid-column: 1 / -1; }
+/* Olay: tarih önce, olay hemen yanında. */
+.nov-event-list { grid-template-columns: 18px max-content minmax(0, 1fr); column-gap: 9px; }
+.nov-event-list li { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+
+/* --- Ülke dosyası ve diplomasi masası ------------------------------------------------------------ */
+.dsr-vd { margin-left: 2px; }
+.dsr-rel .dsr-relv { order: 1; min-width: 0; text-align: left; }
+.dsr-rel .dsr-rbar { order: 2; max-width: 200px; }
+.dsr-parts { grid-template-columns: fit-content(58%) max-content minmax(0, 1fr); column-gap: 10px; }
+.dsr-parts > li { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+/* Defter: sütunlar içerik kadar, artan yer satır sonunda. */
+.dip-desk .dip-table.v2 .dip-row { grid-template-columns: 30px minmax(86px, 150px) minmax(60px, 84px) 88px 100px 54px max-content; justify-content: start; gap: 10px; }
+.dip-desk .dip-act { justify-content: flex-start; }
+.dip-power > b { min-width: 34px; }
+.dip-pbar { display: block; flex: none; width: 40px; }
+.dip-table.v2 .dip-power .dip-pbar > i { display: block; }
+.dip-relv > em { order: -1; min-width: 28px; text-align: left; }
+
+/* --- State paneli ---------------------------------------------------------------------------------- */
+.pv-state-row > em { margin-left: 0; }
+.pv-develop > b { flex-grow: 0; }
+.pv-develop > [data-develop], .pv-focus > .pv-focus-count { margin-left: 4px; }
+.pv-state-res .pv-fert { margin-left: 4px; flex-direction: row; align-items: baseline; gap: 5px; }
+.pv-state-row > .k-meter.wide { max-width: 110px; order: 2; }
+.pv-state-row:has(> .k-meter.wide) > em { order: 1; }
+.pv-metrics { grid-auto-columns: max-content; column-gap: 10px; }
+.pv-cultures ul { grid-template-columns: 9px max-content max-content max-content minmax(0, 1fr); column-gap: 7px; }
+.pv-cultures li { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; row-gap: 0; }
+.pv-cultures li b, .pv-cultures li em { text-align: left; }
+
+/* --- Sığma (1536×864): iç içe kaydırma yok --------------------------------- */
+/* AUTO şalteri başlıkta satır boyunu büyütmez; panel başlıkları aynı hizada kalır. */
+.k-head .auto-pill { height: 20px; margin-top: -2px; margin-bottom: -2px; position: relative; top: 3px; }
+.k-head .auto-pill .auto-led { width: 37px; height: 20px; }
+.k-head-r:has(> .auto-pill) { align-self: center; line-height: 1; }
+/* Cultures: huzursuz state satırı tek satır. */
+.k-rrow { grid-template-columns: minmax(130px, 1fr) 118px minmax(130px, 1.2fr) 52px; min-height: 28px; }
+.k-rrow-causes { flex-wrap: nowrap; overflow: hidden; }
+.k-rrow.head { min-height: 24px; }
+/* Politics: rota, meclisin yanında; adı, durumu ve finansmanı altta tek şerit. */
+.screen .k-pol3 .k-course-side { min-height: 0; gap: 3px 6px; }
+.k-pol3 .k-course-status { min-height: 2.6em; line-height: 1.3; }
+/* Chronicle: eğilimler haritanın altında tek sıra. */
+.chron3 .chron-trends { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chron3 .gz-archive { max-height: none; overflow: visible; }
+@media (max-height: 900px) {
+  .ec-fund-top b { margin-top: 2px; margin-bottom: 2px; }
+  .screen .k-cult3 .k-rrow { min-height: 25px; }
+  .k-pol3 .k-pol-top { margin-bottom: -4px; }
+  .mil-command .mil-leader { padding-top: 1px; padding-bottom: 1px; }
+  .mil-command .mil-portrait, .mil-command .mil-portrait img { width: 30px; height: 30px; }
+  .mil-command .mil-reserve { gap: 3px 6px; padding-top: 4px; padding-bottom: 4px; }
+  .mil-command .mil-command-actions { gap: 3px; }
+  .mil-command .mil-leader-detail { gap: 3px; padding-top: 4px; padding-bottom: 4px; }
+  /* Fon eğrisi alçak pencerede yalnız Chronicle'da. */
+  .ec-fund > .ec-fundchart, .ec-fund > .k-chart-legend { display: none; }
+  .ec-fund { gap: 10px; }
+  .k-pol3 .k-parties { gap: 4px; }
+  .k-pol3 .k-cand { padding: 6px 10px; line-height: 1.2; }
+  .chron3 .chron-trend b { font-size: 17px; }
+  .chron3 .chron-trend .k-spark { height: 22px; }
+  .chron3 .k-stack > .k-panel > .k-body { padding-top: 8px; padding-bottom: 8px; }
+  .nov-rel { min-height: 38px; padding-top: 2px; padding-bottom: 2px; }
+  .nov-rel-flags { min-height: 30px; }
+  .mil-unit { padding-top: 5px; padding-bottom: 5px; }
+  .ec-fund-prio .k-seg { flex-wrap: nowrap; gap: 4px; }
+  .ec-fund-prio .k-seg-b { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+  .k-pol3 .k-agenda p { display: none; }
+  .k-pol3 .k-agenda { padding-top: 5px; padding-bottom: 5px; }
+  .k-pol3 .k-agenda-opts { gap: 4px; }
+  /* Boş koltuk kendi satırını tutmaz: adaylar koltuğun adının yanında. */
+  .k-pol3 .k-seat-who.vacant { display: none; }
+  .mil-command .mil-switch { flex-direction: row; align-items: center; justify-content: space-between; padding: 2px 8px; }
+  .mil-command .mil-switch .auto-pill { height: 24px; padding-right: 0; gap: 5px; }
+  .mil-command .mil-switch .auto-led { width: 37px; height: 20px; }
+  .mil-unit-id { flex-direction: row; align-items: baseline; gap: 12px; }
+  .mil-unit-id > b { flex: none; flex-wrap: nowrap; }
+  .nov-title h2 { font-size: 26px; }
+  .nov-title p { margin-top: 1px; }
+  .nov-top { height: 176px; }
+  .nov-standard { transform: scale(0.72); }
+  .nov-identity { left: 222px; top: 14px; }
+  .nov-intro { margin-top: 4px; }
+  .nov-stats { height: 78px; }
+  .nov-resources { height: 60px; }
+  .nov-res-head h4 + small { display: none; }
+  .nov-bottom { height: 216px; }
+}
+/* Factories: ordu yasasının dört adı düğmede kesilmez. */
+.screen .pl-top .k-law .k-seg { flex-wrap: nowrap; }
+.screen .pl-top .k-law .k-seg > .k-seg-b { flex: 0 0 auto; overflow: visible; text-overflow: clip; padding-inline: 10px; }
+/* Cultures: vatandaşlık yasası başlığını panelden alır, üç seçenek tek satır. */
+.screen .k-cult3 .k-law .k-law-art, .k-cult3 .k-law .k-law-head b { display: none; }
+.screen .k-cult3 .k-law { grid-template-columns: minmax(0, 1fr); }
+.screen .k-cult3 .k-law .k-seg { flex-wrap: nowrap; gap: 4px; }
+.screen .k-cult3 .k-law .k-seg-b { flex: 1 1 0; }
+.k-cult3 .k-more { padding-top: 2px; }
+/* Eğri altı künye, subay kartının altı, yedeğin başlığı: adlar sayılarıyla sola yaslı. */
+.k-chart-legend, .mil-detail-foot, .mil-command .mil-reserve-head { justify-content: flex-start; gap: 4px 16px; }
+.mil-command .mil-reserve-head > * { margin-left: 0; }
+
+/* --- 1366×768 ---------------------------------------------------------------- */
+@media (max-height: 800px) {
+  .ec-cols .k-law-head small, .ec-cols .ec-bname small { display: none; }
+  .ec-cols .ec-flow.idle { display: none; }
+  .ec-fund { gap: 7px; }
+  .k-pol3 .k-course-sq { width: 112px; height: 112px; }
+  .k-pol3 .k-course-pad { gap: 9px 12px; }
+  .k-pol3 .k-course { gap: 3px; }
+  .k-pol3 .k-course-status { min-height: 1.3em; font-size: 12px; }
+  .k-pol3 .k-party { min-height: 40px; padding-top: 1px; padding-bottom: 1px; }
+  .k-pol3 .k-agenda-opts { gap: 3px; }
+  .k-pol3 .k-agenda { padding-top: 3px; padding-bottom: 3px; }
+  .screen .k-cult3 .k-prow { min-height: 28px; }
+  .screen .k-cult3 .k-rrow { min-height: 22px; }
+  .k-cult3 .k-panel > .k-body { padding-top: 6px; padding-bottom: 6px; }
+  .screen .k-split .k-stack > .k-panel > .k-head { min-height: 0; padding-top: 3px; padding-bottom: 3px; }
+  .nov-title h2 { font-size: 22px; }
+  .nov-top { height: 146px; }
+  .nov-standard { transform: scale(0.6); }
+  .nov-identity { left: 188px; top: 8px; gap: 4px; }
+  .nov-identity h3 { font-size: 24px; }
+  .nov-intro { -webkit-line-clamp: 2; line-height: 1.35; }
+  .nov-rel { min-height: 29px; padding-top: 0; padding-bottom: 0; }
+  .nov-rel-cols { margin-top: 0; margin-bottom: 4px; }
+  .nov-stats { height: 64px; }
+  .nov-stat-text b { font-size: 21px; }
+  .nov-stat-text small { display: none; }
+  .nov-resources { height: 52px; }
+  .nov-bottom { height: 186px; }
+  .ec-cols .ec-brow { min-height: 22px; }
+  .screen .ec-cols .ec-brow.idle { display: none; }
+  .ec-cols > .k-panel > .k-body { padding-top: 6px; padding-bottom: 5px; }
+  .screen .k-cult3 .k-prow { min-height: 25px; }
+  .screen .k-cult3 .k-rrow { min-height: 20px; }
+  .k-pol3 .k-parties { gap: 2px; }
+  .k-pol3 .k-party { min-height: 38px; }
+  .chron3 .chron-trend .k-spark { height: 16px; }
+  .nov-bottom { height: 176px; }
+}

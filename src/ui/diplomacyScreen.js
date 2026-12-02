@@ -314,7 +314,7 @@ export function renderDiplomacyScreen(screens, me) {
       ${group === 'elsewhere'
     ? `<button type="button" class="dip-rel dip-rel-war" data-dip-conflict="${warring.get(row.id).key}"${tip('Open this war: sides, score, losses and occupied states.')}>${esc(relationText(row))}</button>`
     : `<span class="dip-rel">${esc(relationText(row))}</span>`}
-      <span class="dip-power"${tip(`Strength\n${row.name} is ${row.ratio >= 1 ? `${row.ratio.toFixed(1)}× as strong as` : `${(row.ratio * 100).toFixed(0)}% as strong as`} your nation (army, fleet and cities).`)}><i style="width:${bar}%"></i><b>×${row.ratio.toFixed(row.ratio < 10 ? 1 : 0)}</b></span>
+      <span class="dip-power"${tip(`Strength\n${row.name} is ${row.ratio >= 1 ? `${row.ratio.toFixed(1)}× as strong as` : `${(row.ratio * 100).toFixed(0)}% as strong as`} your nation (army, fleet and cities).`)}><b>×${row.ratio.toFixed(row.ratio < 10 ? 1 : 0)}</b><span class="dip-pbar"><i style="width:${bar}%"></i></span></span>
       ${relationCell(row)}
       ${threatCell(row)}
       <span class="dip-ally">${allianceCell(row)}</span>

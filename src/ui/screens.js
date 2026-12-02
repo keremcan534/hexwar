@@ -951,20 +951,20 @@ export class Screens {
         ${kitSpark(list, { width: 160, height: 30, zero: false })}</div>`;
     };
     // Geçmiş kaydı { population, fund, ic, output } taşır (altın ve gelir kalktı).
-    const trends = `<div class="chron-trends">${trend('Population', 'population')}${trend('Output', 'output')}${trend('Industry', 'ic')}${trend('Development fund', 'fund')}</div>`;
+    const trends = `<div class="chron-trends">${trend('Population', 'population')}${trend('Output', 'output')}${trend('Industry', 'ic')}${trend('Fund', 'fund')}</div>`;
 
     return `${kpis}
       <div class="k-split chron-split chron3">
         <div class="k-stack">
           ${kitPanel('The age in motion', '<div class="replay-mount" data-replay-mount></div>', { sub: 'the borders, month by month' })}
+          ${kitPanel('The last two years', trends, { sub: `${history.length} weeks` })}
         </div>
         <div class="k-stack">
-          ${pressArchivePanel(world)}
           ${kitPanel('Chronicle', timeline, { sub: '' })}
         </div>
         <div class="k-stack">
           ${kitPanel('Great powers', `<ol class="chron-powers">${powers}</ol>`, { sub: `hegemony score · the leader in ${END_YEAR} wins` })}
-          ${kitPanel('The last two years', trends, { sub: `${history.length} weeks` })}
+          ${pressArchivePanel(world)}
         </div>
       </div>`;
   }

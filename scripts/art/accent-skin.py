@@ -18,6 +18,9 @@ SKIN = os.path.join(ROOT, 'assets', 'ui', 'skin')
 
 # ton (derece), doygunluk çarpanı, en düşük doygunluk
 ACCENTS = {
+    # Varsayılan (Kerem 2026-12-02: "oyunu sarılıktan arındır"): pirincin doygunluğu kısılmış
+    # soluk bronzu. Kaynak dokular pirinç kalır, öteki vurgular da oradan döner.
+    'bronze': (80.0, 0.36, 0.0),
     'steel': (248.0, 0.95, 0.0),
     'silver': (250.0, 0.12, 0.0),
     # Kızıl denendi: seçili düğme tehlike düğmesinin kırmızısına karışıyordu.
@@ -77,8 +80,8 @@ CATEGORIES = {
     'policy': 195, 'research': 225, 'diplomacy': 255, 'politics': 285, 'culture': 315, 'chronicle': 345,
 }
 # Koyu emaye: pirincin açıklığında renk şeker gibi pastel kalıyordu; beyaz yazı koyu zeminde durur.
-CATEGORY_CHROMA = 1.35
-CATEGORY_LIGHT = 0.7
+CATEGORY_CHROMA = 1.05
+CATEGORY_LIGHT = 0.6
 
 
 def recolor(img, accent):
@@ -119,7 +122,7 @@ def categories():
 # oyuncak gibi parlıyordu, pirinç simge de üstünde kayboluyordu. Düşman biraz daha açık:
 # kırmızı-yeşil renk körlüğünde ikisi açıklıktan da ayrılsın (biçim işareti ayrıca kesik köşe).
 SIDES = {'own': (148.0, 0.068, 0.98), 'ally': (250.0, 0.072, 1.02), 'hostile': (27.0, 0.11, 1.07)}
-SIDE_RIM = 9.5
+SIDE_RIM = 13.0
 
 
 def sides():

@@ -2,6 +2,37 @@
    tema değişimi vardı"). Renkli bildirimler src/ui/theme.js'te OKLCH'de çevrilir; buradakiler
    yalnız resim dokularıdır: scripts/art/accent-skin.py pirinç pikselleri vurgu tonuna döndürür
    (assets/ui/skin/<vurgu>/ ve <vurgu>-acik/). Katman en üsttedir (accent-fix), taranmaz. */
+:root[data-ui-accent="bronze"] {
+  --sk-dugme: url('../assets/ui/skin/bronze/dugme.webp') 16 fill / 5px / 0 stretch;
+  --sk-dugme-ustunde: url('../assets/ui/skin/bronze/dugme-ustunde.webp') 16 fill / 5px / 0 stretch;
+  --sk-dugme-basili: url('../assets/ui/skin/bronze/dugme-basili.webp') 16 fill / 5px / 0 stretch;
+  --sk-dugme-kapali-cerceve: url('../assets/ui/skin/bronze/dugme-kapali.webp') 16 / 5px / 0 stretch;
+  --sk-dugme-secili: url('../assets/ui/skin/bronze/dugme-secili.webp') 16 fill / 5px / 0 stretch;
+  --sk-dugme-tehlike: url('../assets/ui/skin/bronze/dugme-tehlike.webp') 16 fill / 5px / 0 stretch;
+  --sk-cerceve-kucuk: url('../assets/ui/skin/bronze/cerceve.webp') 52 fill / 13px / 0 stretch;
+  --sk-baslik: url('../assets/ui/skin/bronze/baslik.webp') 4 6 14 6 fill / 2px 3px 5px 3px / 0 stretch;
+  --sk-yuva: url('../assets/ui/skin/bronze/yuva.webp') 16 fill / 6px / 0 stretch;
+  --sk-img-cerceve: url('../assets/ui/skin/bronze/cerceve.webp');
+  --sk-img-yuva: url('../assets/ui/skin/bronze/yuva.webp');
+  --sk-cerceve-kenar: url('../assets/ui/skin/bronze/cerceve.webp') 52 / 13px / 0 stretch;
+  --sk-doku: url('../assets/ui/skin/bronze/panel-doku.webp');
+  --sk-img-bilgi: url('../assets/ui/skin/bronze/bilgi-cerceve.webp');
+}
+:root[data-ui-theme="light"][data-ui-accent="bronze"] {
+  --sk-dugme: url('../assets/ui/skin/bronze-acik/dugme.webp') 16 fill / 5px / 0 stretch;
+  --sk-dugme-ustunde: url('../assets/ui/skin/bronze-acik/dugme-ustunde.webp') 16 fill / 5px / 0 stretch;
+  --sk-dugme-basili: url('../assets/ui/skin/bronze-acik/dugme-basili.webp') 16 fill / 5px / 0 stretch;
+  --sk-dugme-kapali-cerceve: url('../assets/ui/skin/bronze-acik/dugme-kapali.webp') 16 / 5px / 0 stretch;
+  --sk-dugme-secili: url('../assets/ui/skin/bronze-acik/dugme-secili.webp') 16 fill / 5px / 0 stretch;
+  --sk-dugme-tehlike: url('../assets/ui/skin/bronze-acik/dugme-tehlike.webp') 16 fill / 5px / 0 stretch;
+  --sk-cerceve-kucuk: url('../assets/ui/skin/bronze-acik/cerceve.webp') 52 fill / 13px / 0 stretch;
+  --sk-baslik: url('../assets/ui/skin/bronze-acik/baslik.webp') 4 6 14 6 fill / 2px 3px 5px 3px / 0 stretch;
+  --sk-yuva: url('../assets/ui/skin/bronze-acik/yuva.webp') 16 fill / 6px / 0 stretch;
+  --sk-img-cerceve: url('../assets/ui/skin/bronze-acik/cerceve.webp');
+  --sk-img-yuva: url('../assets/ui/skin/bronze-acik/yuva.webp');
+  --sk-cerceve-kenar: url('../assets/ui/skin/bronze-acik/cerceve.webp') 52 / 13px / 0 stretch;
+  --sk-doku: url('../assets/ui/skin/bronze-acik/panel-doku.webp');
+}
 :root[data-ui-accent="steel"] {
   --sk-dugme: url('../assets/ui/skin/steel/dugme.webp') 16 fill / 5px / 0 stretch;
   --sk-dugme-ustunde: url('../assets/ui/skin/steel/dugme-ustunde.webp') 16 fill / 5px / 0 stretch;

@@ -62,7 +62,6 @@ import { WarDock } from './warDock.js';
 import { Dropdown } from './dropdown.js';
 import { localRect, onUiScale, toLocal, viewport } from './uiScale.js';
 import { globeView } from '../game/crisisView.js';
-import { GLOBE_ART } from './crisisScreen.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -613,10 +612,6 @@ export class Hud {
     }
     // Saat biriminin yuvarlak düğmesi Space'in aynısı: duraklatıkken oynatır.
     $('btn-pause').onclick = () => { if (!this.clockLocked()) game.togglePause(); };
-    for (const btn of document.querySelectorAll('[data-speed-step]')) {
-      btn.onclick = () => { if (!this.clockLocked()) game.stepSpeed(Number(btn.dataset.speedStep)); };
-    }
-    this.bindDialSectors();
     const epilogue = $('btn-epilogue');
     if (epilogue) {
       epilogue.onclick = () => {
@@ -1606,10 +1601,11 @@ export class Hud {
     const world = this.game.world;
     if (!btn || !world) return;
     const view = globeView(world, this.game.turns?.playerNation ?? -1);
-    btn.hidden = !view.enabled;
+    // Küre saatin ortasıdır: krizler kapalı dünyada da yerinde durur, yalnız tıklanmaz.
+    btn.disabled = !view.enabled;
     if (!view.enabled) return;
     const img = $('crisis-globe-img');
-    const src = GLOBE_ART[view.stage.index];
+    const src = `assets/ui/clock4/globe-${view.stage.index}.webp`;
     if (img && img.getAttribute('src') !== src) img.setAttribute('src', src);
     btn.dataset.stage = view.stage.id;
     const badge = $('crisis-count');
@@ -1694,40 +1690,6 @@ export class Hud {
    * innerHTML ile yeniden doğar; bu yüzden önceki değer DOM'da değil burada
    * tutulur. Sürekli döngü yok: yalnız CSS geçişi ve tek seferlik animasyon.
    */
-  /**
-   * KADRAN DİLİMLERİ. Beş hız lambası yayın üstünde 16 px'lik hedeflerdi ve
-   * fareyle tutmuyordu (Kerem 2026-11-15: "saati mouse ile seçemiyorum").
-   * Kadranın üst yarısı beş dilime bölünür: imleç hangi dilimdeyse o hızın
-   * lambası yanar (data-hover), tık o hıza geçer. Ortadaki topuz duraklatır.
-   * Geometri CSS'tekiyle aynı oranlardır (topuz merkezi 46/58 yükseklikte, yay 57:45 basık);
-   * oranla okunduğu için kasanın zoom'u ve arayüz ölçeği hesabı bozmaz.
-   */
-  bindDialSectors() {
-    const dial = document.querySelector('.tc-dial');
-    if (!dial || dial.dataset.sectors) return;
-    dial.dataset.sectors = '1';
-    const speeds = [1, 2, 4, 6, 8];
-    const pick = (event) => {
-      const r = dial.getBoundingClientRect();
-      const dx = (event.clientX - (r.left + r.width / 2)) * (45 / 57);
-      const dy = event.clientY - (r.top + r.height * (46 / 58));
-      if (Math.hypot(dx, dy) < r.height * 0.3 || dy > r.height * 0.12) return null;
-      const deg = (Math.atan2(dx, -dy) * 180) / Math.PI;
-      return speeds[Math.max(0, Math.min(4, Math.round((deg + 72) / 36)))];
-    };
-    dial.addEventListener('pointermove', (event) => {
-      const speed = pick(event);
-      dial.dataset.hover = speed ?? '';
-    });
-    dial.addEventListener('pointerleave', () => { dial.dataset.hover = ''; });
-    dial.addEventListener('click', (event) => {
-      if (event.target.closest('.time-btn')) return;
-      const speed = pick(event);
-      if (speed == null || this.clockLocked()) return;
-      this.game.setSpeed(speed);
-    });
-  }
-
   animateTopChanges(root) {
     const prev = (this.topPrev ??= new Map());
     // Fark yalnız SAKİN hızda (≤2x) uçar. 4x/8x'te hafta ~1 sn: her hafta

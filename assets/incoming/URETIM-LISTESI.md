@@ -610,3 +610,17 @@ Dilim NATIVE → `assets/ui/clock3`; yerleşim (hud.css "DÖNER SAYAÇ") levha r
   dumana yer bırakır. Dilim `scripts/art/crisis-globe.py` → `assets/ui/crisis/globe-0..3.webp`
   (dört kademe aynı kutuyla kesilir, küre her resimde aynı yerde; yarı saydam duman nötr gri
   ayrıştırılır, macenta sızıntısı mor bırakıyordu). Bağlar `src/crises.css` (`.crisis-globe`).
+
+## 33. Saat, kanatlı küre (2026-12-02, Codex gpt-6.2-sol, tamamlandı, oyunda)
+
+Kerem eski saat için "bok gibi, minnacık, tıklayamıyorum" dedi ve konsept C'yi seçti. Üç sayfa:
+- `arayuz/saat4-levha.webp`: simetrik koyu çelik kanat levhası, ortada boş küre yuvası.
+- `arayuz/saat4-tus.webp`: altı yuvarlak daktilo tuşu (duraklat, oynat, 1-5), sönük ve yanık.
+- `arayuz/saat4-kure.webp`: dört kademe küre (sakin → alevler içinde), §32 ile aynı düzen.
+Dilim `scripts/art/clock4.py` → `assets/ui/clock4` (ölçünün 3 katı). Sınama `scripts/ui/clock.plan.mjs`.
+
+## 34. Düğme gövdeleri ve küçük denetimler Blender'da (2026-12-02)
+
+İstem DEĞİLDİR. `scripts/art/bake_buttons.py` düğme 9 dilimlerini (bronz halka, camlı emaye yüz,
+üstüne eski çizik dokusu), `scripts/art/bake_controls.py` AUTO şalterini, dört partinin meclis
+koltuğunu ve devletin rotası levhasını pişirir. Işık aynıdır (üst-sol güneş).

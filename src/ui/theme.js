@@ -38,10 +38,12 @@ const SKIP_LAYERS = new Set(['light-fix', 'accent-fix']);
 // aynı formülle döner (src/accent.css).
 
 const ACCENT_KEY = 'hexwar:ui-accent';
-export const ACCENTS = ['brass', 'steel', 'silver', 'verdigris'];
-export const ACCENT_LABEL = { brass: 'Brass', steel: 'Steel blue', silver: 'Silver', verdigris: 'Verdigris' };
+// Varsayılan BRONZ (Kerem 2026-12-02: "oyunu sarılıktan arındır"): kaynak renkler pirinç
+// yazılır, ekranda doygunluğu üçte bire iner. Parlak altın artık seçenek değildir.
+export const ACCENTS = ['bronze', 'steel', 'silver', 'verdigris'];
+export const ACCENT_LABEL = { bronze: 'Bronze', steel: 'Steel blue', silver: 'Silver', verdigris: 'Verdigris' };
 /** ton (derece), doygunluk çarpanı: accent-skin.py ile aynı. */
-const ACCENT_SPEC = { steel: [248, 0.95], silver: [250, 0.12], verdigris: [192, 0.85] };
+const ACCENT_SPEC = { bronze: [80, 0.36], steel: [248, 0.95], silver: [250, 0.12], verdigris: [192, 0.85] };
 
 // --- Renk uzayı -------------------------------------------------------------
 
@@ -297,6 +299,15 @@ export function lightValue(value, role = 'paint') {
   });
 }
 
+/** Yalnız vurgu tonu: açıklık ve yazı tabanı değişmez (ana menü). */
+function accentValue(value) {
+  return value.replace(COLOR_RE, (match) => {
+    const c = parseColor(match);
+    if (!c || c.some((x) => !Number.isFinite(x)) || c[3] <= 0) return match;
+    return formatColor(accentColor(c[0] / 255, c[1] / 255, c[2] / 255, c[3], accent));
+  });
+}
+
 /**
  * Tam çevirinin rengi: açık temada lightColor, sonra vurgu; koyu temada vurgu, sonra
  * yazı tabanı (koyu temanın yazı kaldırması vurguyla da sürsün).
@@ -314,12 +325,14 @@ function mapColor(r, g, b, a, role) {
  * Renkle ilgili özellikler. Bunların BÜTÜN bildirimleri kopyalanır, sabit renk
  * taşımasalar da (var(), inherit, none): kopya katmanı asıllardan üstte
  * olduğu için, kopyalanmayan bir bildirim kendi katmanındaki yarışı
- * kaybederdi (ölçüldü: seçili düğmenin var() ile verilen yazı rengi, alttaki
+ * kaybederdi (2026-12-02: kısaltmanın kopyası background-size'ı da sıfırlıyordu; boyut,
+ * konum, kalınlık da aynı aileden kopyalanır) (ölçüldü: seçili düğmenin var() ile verilen yazı rengi, alttaki
  * kuralın çevrilmiş rengine yeniliyordu). Hepsi kopyalanınca özgüllük ve
  * katman yarışı kopyalarda aynen yeniden oynanır, kazanan değişmez.
  */
-const COLOR_PROP = new RegExp('^(color|background(-color|-image)?|border(-(top|right|bottom|left|block|inline)'
-  + '(-(start|end))?)?(-color)?|border-image(-source)?|box-shadow|text-shadow|outline(-color)?|fill|stroke'
+const COLOR_PROP = new RegExp('^(color|background(-(color|image|size|position|position-x|position-y|repeat|clip|origin|attachment|blend-mode))?'
+  + '|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-(color|width|style))?'
+  + '|border-image(-(source|slice|width|outset|repeat))?|box-shadow|text-shadow|outline(-(color|width|style|offset))?|fill|stroke'
   + '|filter|-webkit-filter|backdrop-filter|caret-color|text-decoration(-color)?|-webkit-text-fill-color'
   + '|-webkit-text-stroke(-color)?|accent-color|column-rule(-color)?|stop-color|flood-color|lighting-color'
   + '|scrollbar-color|text-emphasis-color)$');
@@ -354,6 +367,18 @@ const hasColor = (value) => { COLOR_RE.lastIndex = 0; return COLOR_RE.test(value
  */
 const KEEP_SEL = /(^|[\s>+~(,])(#menu(?![\w-])|\.menu(?![\w])|\.menu-|#map(?![\w])|#map-|\.map-film(?![\w-])|\.tc-(cal|month|day|dial)(?![\w-])|\.gz-(?!row|archive)|\.ev-paper(?![\w-])|\.pz-treaty|\.sig-sheet|\.clk(?![\w])|\.clk-)|^body::before$/;
 
+/**
+ * Çevrilmeyen seçicinin kopyası: kopya katmanı asıllardan üstte olduğu için, hiç kopyalanmazsa
+ * genel bir kuralın kopyası (ör. `button`) bu kuralları ezerdi. Bu yüzden AYNEN kopyalanır.
+ * Koyu temada ana menünün tonu yine de vurguya döner (Kerem 2026-12-02: sarılık); kâğıt, gazete,
+ * saat kartı kendi rengini korur.
+ */
+const MENU_SEL = /(^|[\s>+~(,])(#menu(?![\w-])|\.menu(?![\w])|\.menu-)/;
+function keepMode(sel) {
+  if (!KEEP_SEL.test(sel)) return null;
+  return current !== 'light' && MENU_SEL.test(sel) ? 'accent' : 'same';
+}
+
 /** Seçici listesini üst düzey virgüllerden böler (:is(a, b) içini bölmez). */
 function splitSelectors(text) {
   const out = [];
@@ -369,14 +394,15 @@ function splitSelectors(text) {
   return out.filter(Boolean);
 }
 
-function declsOf(style, { all = false } = {}) {
+function declsOf(style, { all = false, keep = null } = {}) {
   const normal = [];
   const important = [];
   const push = (prop, value) => {
     // Belge içi başvuru (url(#süzgeç)) kopyada dosyanın adresine göre çözülür
     // ve kırılır: öğe hiç çizilmez (ölçüldü). Böyle değer kopyalanmaz.
     if (/url\(\s*["']?#/.test(value)) return;
-    const next = hasColor(value) ? lightValue(value, roleOf(prop)) : value;
+    const next = keep === 'same' || !hasColor(value) ? value
+      : keep === 'accent' ? accentValue(value) : lightValue(value, roleOf(prop));
     const line = `${prop}: ${next}`;
     if (style.getPropertyPriority(prop)) important.push(`${line} !important`); else normal.push(line);
   };
@@ -404,12 +430,18 @@ function convertRules(rules) {
   let important = '';
   for (const rule of rules) {
     if (rule instanceof CSSStyleRule) {
-      const sels = splitSelectors(rule.selectorText).filter((s) => !KEEP_SEL.test(s));
-      if (!sels.length) continue;
-      const d = declsOf(rule.style);
-      const sel = sels.join(', ');
-      if (d.normal.length) normal += `${sel} { ${d.normal.join('; ')} }\n`;
-      if (d.important.length) important += `${sel} { ${d.important.join('; ')} }\n`;
+      const byMode = new Map();
+      for (const one of splitSelectors(rule.selectorText)) {
+        const mode = keepMode(one);
+        if (!byMode.has(mode)) byMode.set(mode, []);
+        byMode.get(mode).push(one);
+      }
+      for (const [keep, list] of byMode) {
+        const d = declsOf(rule.style, { keep });
+        const sel = list.join(', ');
+        if (d.normal.length) normal += `${sel} { ${d.normal.join('; ')} }\n`;
+        if (d.important.length) important += `${sel} { ${d.important.join('; ')} }\n`;
+      }
     } else if (rule instanceof CSSMediaRule || rule instanceof CSSSupportsRule
       || (typeof CSSContainerRule !== 'undefined' && rule instanceof CSSContainerRule)) {
       const kind = rule instanceof CSSMediaRule ? '@media' : rule instanceof CSSSupportsRule ? '@supports' : '@container';
@@ -507,111 +539,14 @@ export function darkTextColor(r, g, b, a) {
   return [...inGamut(L2, C2, h), 1];
 }
 
-function darkTextValue(value) {
-  return value.replace(COLOR_RE, (match) => {
-    const c = parseColor(match);
-    if (!c || c.some((x) => !Number.isFinite(x)) || c[3] <= 0) return match;
-    const next = darkTextColor(c[0] / 255, c[1] / 255, c[2] / 255, c[3]);
-    return next ? formatColor(next) : match;
-  });
-}
-
 /** Yazı rengi taşıyan özellikler; değişkenlerden yalnız yazı adı taşıyanlar. */
 const TEXT_PROP = /^(color|-webkit-text-fill-color)$/;
-/**
- * Yazıya pirinç değişkeniyle verilen renk (`color: var(--gold-bright)`, ~290 yer): değişken
- * kökte çözülüp yazı katmanına düz renk olarak yazılır. Değişkenin kendisine dokunulmaz,
- * çerçeve ve düğmeler aynı değişkenden pirinç kalır.
- */
-const BRASS_TEXT_VAR = /^var\(\s*(--(?:gold|gold-bright|gold-dark|sk-brass|sk-brass-hi|sk-brass-mid|line-brass|frame-brass))\s*\)$/;
-let rootVars = null;
-function resolveBrassVar(value) {
-  const m = BRASS_TEXT_VAR.exec(value.trim());
-  if (!m) return null;
-  rootVars ??= getComputedStyle(document.documentElement);
-  return rootVars.getPropertyValue(m[1]).trim() || null;
-}
 const TEXT_VAR = /^--(text|sk-text)(-|$)/;
-const DARK_LAYER_OF = { base: 'dark-base', skin: 'dark-skin' };
-const DARK_IMPORTANT_LAYER_OF = { base: 'dark-imp-base', skin: 'dark-imp-skin' };
-
-function darkDecls(style) {
-  const normal = [];
-  const important = [];
-  let lifted = 0;
-  for (let i = 0; i < style.length; i++) {
-    const prop = style[i];
-    if (!TEXT_PROP.test(prop) && !TEXT_VAR.test(prop)) continue;
-    const value = style.getPropertyValue(prop);
-    if (!value) continue;
-    // Bütün yazı rengi bildirimleri kopyalanır, kaldırılmasa da: kopya katmanı
-    // üstte olduğundan kopyalanmayan bir bildirim (ör. seçili hâlin beyazı)
-    // kendi katmanındaki yarışı kopyaya kaybederdi.
-    const literal = TEXT_PROP.test(prop) ? resolveBrassVar(value) : null;
-    const source = literal ?? value;
-    const lifted0 = hasColor(source) ? darkTextValue(source) : source;
-    const next = literal && lifted0 === literal ? value : lifted0;
-    if (next !== value) lifted++;
-    const line = `${prop}: ${next}`;
-    if (style.getPropertyPriority(prop)) important.push(`${line} !important`); else normal.push(line);
-  }
-  return { normal, important, lifted };
-}
-
-function darkRules(rules) {
-  let normal = '';
-  let important = '';
-  let lifted = 0;
-  for (const rule of rules) {
-    if (rule instanceof CSSStyleRule) {
-      const sels = splitSelectors(rule.selectorText).filter((s) => !KEEP_SEL.test(s));
-      if (!sels.length) continue;
-      const d = darkDecls(rule.style);
-      lifted += d.lifted;
-      const sel = sels.join(', ');
-      if (d.normal.length) normal += `${sel} { ${d.normal.join('; ')} }\n`;
-      if (d.important.length) important += `${sel} { ${d.important.join('; ')} }\n`;
-    } else if (rule instanceof CSSMediaRule || rule instanceof CSSSupportsRule
-      || (typeof CSSContainerRule !== 'undefined' && rule instanceof CSSContainerRule)) {
-      const kind = rule instanceof CSSMediaRule ? '@media' : rule instanceof CSSSupportsRule ? '@supports' : '@container';
-      const inner = darkRules(rule.cssRules);
-      lifted += inner.lifted;
-      if (inner.normal) normal += `${kind} ${rule.conditionText} {\n${inner.normal}}\n`;
-      if (inner.important) important += `${kind} ${rule.conditionText} {\n${inner.important}}\n`;
-    }
-  }
-  return { normal, important, lifted };
-}
-
-function buildDarkSheets() {
-  rootVars = null;
-  const groups = [];
-  for (const sheet of document.styleSheets) {
-    if (sheet.ownerNode?.dataset?.lightCopy) continue;
-    collect(sheet, null, groups);
-  }
-  const sheets = [];
-  let lifted = 0;
-  for (const { href, layer, rules } of groups) {
-    const d = darkRules(rules);
-    lifted += d.lifted;
-    if (!d.lifted) continue;
-    const wrap = (text, name) => (name ? `@layer ${name} {\n${text}}\n` : text);
-    let text = '';
-    if (d.normal) text += wrap(d.normal, layer ? DARK_LAYER_OF[layer] ?? `dark-${layer}` : null);
-    if (d.important) text += wrap(d.important, layer ? DARK_IMPORTANT_LAYER_OF[layer] ?? `dark-imp-${layer}` : null);
-    const sheet = new CSSStyleSheet({ baseURL: href });
-    sheet.replaceSync(text);
-    sheets.push(sheet);
-  }
-  buildDarkSheets.lifted = lifted;
-  return sheets;
-}
 
 // --- Uygulama ---------------------------------------------------------------
 
 let current = 'dark';
-let accent = 'brass';
+let accent = 'bronze';
 let copies = [];
 let observer = null;
 let rebuildTimer = 0;
@@ -629,7 +564,7 @@ function watchHead() {
   observer = new MutationObserver((records) => {
     if (!records.some((r) => [...r.addedNodes].some((n) => n.nodeName === 'STYLE' || n.nodeName === 'LINK'))) return;
     clearTimeout(rebuildTimer);
-    rebuildTimer = setTimeout(() => adopt(sheetsFor(current)), 60);
+    rebuildTimer = setTimeout(() => adopt(buildSheets()), 60);
   });
   observer.observe(document.head, { childList: true });
 }
@@ -642,18 +577,13 @@ export function onThemeChange(fn) { listeners.add(fn); return () => listeners.de
  * Temayı uygular ve hatırlar. Tuval tarafı (render) DOM'a bakmaz; haritanın
  * üstündeki levhalar CSS'ten gelir, o yüzden tuval önbelleği bozulmaz.
  */
-/** Temanın üst katman kopyaları: açıkta renk çevirisi, koyuda yazı tabanı. */
-function sheetsFor(theme) {
-  return theme === 'light' || accent !== 'brass' ? buildSheets() : buildDarkSheets();
-}
-
 export function currentAccent() { return accent; }
 
 /** Vurgu rengini uygular ve hatırlar; temayla aynı kopyaları yeniden kurar. */
 export function setAccent(name, { persist = true } = {}) {
-  accent = ACCENTS.includes(name) ? name : 'brass';
+  accent = ACCENTS.includes(name) ? name : 'bronze';
   document.documentElement.dataset.uiAccent = accent;
-  adopt(sheetsFor(current));
+  adopt(buildSheets());
   watchHead();
   if (persist) {
     try { localStorage.setItem(ACCENT_KEY, accent); } catch { /* yalnız bu oturum */ }
@@ -667,7 +597,7 @@ export function setTheme(name, { persist = true } = {}) {
   current = next;
   document.documentElement.dataset.uiTheme = next;
   const t0 = performance.now();
-  adopt(sheetsFor(next));
+  adopt(buildSheets());
   watchHead();
   setTheme.lastBuildMs = performance.now() - t0;
   if (persist) {
@@ -682,8 +612,8 @@ export function initTheme() {
   const forced = new URLSearchParams(location.search).get('theme');
   // Vurgu temadan önce okunur: tema ilk kopyaları kurarken onu da bilsin.
   const forcedAccent = new URLSearchParams(location.search).get('accent');
-  try { accent = forcedAccent ?? localStorage.getItem(ACCENT_KEY) ?? 'brass'; } catch { accent = forcedAccent ?? 'brass'; }
-  if (!ACCENTS.includes(accent)) accent = 'brass';
+  try { accent = forcedAccent ?? localStorage.getItem(ACCENT_KEY) ?? 'bronze'; } catch { accent = forcedAccent ?? 'bronze'; }
+  if (!ACCENTS.includes(accent)) accent = 'bronze';
   document.documentElement.dataset.uiAccent = accent;
   let stored = null;
   try { stored = localStorage.getItem(KEY); } catch { /* yok */ }
@@ -691,7 +621,7 @@ export function initTheme() {
   // İçe aktarılan bir stil dosyası henüz yüklenmemişse kopyası eksik kalır:
   // sayfa tam yüklenince bir kez daha kur.
   if (document.readyState !== 'complete') {
-    addEventListener('load', () => adopt(sheetsFor(current)), { once: true });
+    addEventListener('load', () => adopt(buildSheets()), { once: true });
   }
   return theme;
 }

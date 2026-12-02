@@ -17,11 +17,9 @@
        boş HUD iskeleti hiç görünmez. data-light-copy: tema çevirisi bu dosyayı atlar. -->
   <link rel="stylesheet" href="src/ui/boot.css" data-light-copy="boot" />
   <style id="css-cascade">
-    /* light-*: açık temanın çevrilmiş kopyaları; dark-*: koyu temanın yazı
-       tabanı (ikisi de ui/theme.js, aynı anda yalnız biri takılır). Önemli
-       (!important) bildirimlerde katman sırası tersine döner; o yüzden imp
-       katmanları önde. */
-    @layer dark-imp-base, dark-imp-skin, light-imp-base, light-imp-skin, base, skin, dark-base, dark-skin, light-base, light-skin, light-fix, accent-fix;
+    /* light-*: açık temanın çevrilmiş kopyaları (ui/theme.js). Önemli (!important)
+       bildirimlerde katman sırası tersine döner; o yüzden imp katmanları önde. */
+    @layer light-imp-base, light-imp-skin, base, skin, light-base, light-skin, light-fix, accent-fix;
     @import url('src/fonts.css') layer(base);
     @import url('src/styles.css') layer(base);
     @import url('src/overview.css') layer(base);
@@ -44,6 +42,7 @@
     @import url('src/ui/warDetail.css') layer(skin);
     @import url('src/ui/eventCard.css') layer(skin);
     @import url('src/ui/signature.css') layer(skin);
+    @import url('src/ui/proximity.css') layer(skin);
     @import url('src/picker.css') layer(skin);
     @import url('src/menu.css') layer(skin);
     @import url('src/menuIdeology.css') layer(skin);
@@ -113,33 +112,32 @@
          çubuğun sağ boşluğu elle tahmin edilmek zorundaydı ve tahmin tutmayınca
          kaynak değerleri saatin altında kırpılıyordu. -->
     <div class="topbar-side topbar-right">
-      <!-- DÜNYA KRİZLERİ (TASARIM §19): HOI4'ün dünya gerginliği küresi. Resmi dört kademedir
-           (assets/ui/crisis, Codex fotoğrafı; CSS ışıması değil), hud.js renderGlobe yazar. -->
-      <button class="crisis-globe" id="btn-crises" type="button" aria-label="World crises" data-tip="text" data-tip-text="World crises" hidden>
-        <img id="crisis-globe-img" src="assets/ui/crisis/globe-0.webp" alt="" aria-hidden="true" draggable="false">
-        <b class="crisis-count" id="crisis-count" hidden>0</b>
-      </button>
-      <!-- SAAT BİRİMİ (2026-11-28, Kerem konsept B): koyu çelik levhada döner rakam sayacı
-           (gün | ay | yıl), altında durum satırı, beş pirinç hız kolu, oynat/duraklat şalteri
-           ve +/− düğmeleri. Parçalar fotoğraf gerçekliğinde (Codex, assets/ui/clock3; 2026-11-29);
-           rakamlar ve ay HTML'dir. hud.css "DÖNER SAYAÇ". JS yalnız
-           .active (seçili kol) ve kökte .is-paused yazar; tarih değişen pencere döner. -->
+      <!-- SAAT BİRİMİ (2026-12-02, Kerem konsept C "kanatlı küre"): ortada kriz küresi, iki yanında
+           aynı boyda iki kanat. Solda takvim kartı (tarih + durum), sağda altı daktilo tuşu.
+           Parçalar Codex fotoğrafıdır (assets/ui/clock4, scripts/art/clock4.py); yazı HTML.
+           JS yalnız tuşta .active, kökte .is-paused yazar; küreyi hud.js renderGlobe seçer. -->
       <div class="clk" id="turn-control">
-        <span class="clk-counter" id="turn-cal" role="img" aria-label="1 JAN 1836">
-          <span class="clk-win clk-day"><b id="turn-day">1</b></span>
-          <span class="clk-win clk-month"><b id="turn-month">JAN</b></span>
-          <span class="clk-win clk-year"><b id="turn-value">1836</b></span>
+        <span class="clk-card">
+          <span class="clk-date" id="turn-cal" role="img" aria-label="1 JAN 1836">
+            <span class="clk-win clk-day"><b id="turn-day">1</b></span>
+            <span class="clk-win clk-month"><b id="turn-month">JAN</b></span>
+            <span class="clk-win clk-year"><b id="turn-value">1836</b></span>
+          </span>
+          <small class="clk-status" id="turn-status">Paused</small>
         </span>
-        <small class="clk-status" id="turn-status">Paused</small>
-        <span class="clk-bank" role="group" aria-label="Game speed">
-          <button class="clk-lever" data-speed="1" aria-label="Normal speed" data-tip="time" data-tip-arg="1"><i>1</i></button>
-          <button class="clk-lever" data-speed="2" aria-label="Fast" data-tip="time" data-tip-arg="2"><i>2</i></button>
-          <button class="clk-lever" data-speed="4" aria-label="Very fast" data-tip="time" data-tip-arg="4"><i>3</i></button>
-          <button class="clk-lever" data-speed="6" aria-label="Rapid" data-tip="time" data-tip-arg="6"><i>4</i></button>
-          <button class="clk-lever" data-speed="8" aria-label="Fastest" data-tip="time" data-tip-arg="8"><i>5</i></button>
+        <!-- DÜNYA KRİZLERİ (TASARIM §19): HOI4'ün dünya gerginliği küresi, dört kademe resim. -->
+        <button class="crisis-globe" id="btn-crises" type="button" aria-label="World crises" data-tip="text" data-tip-text="World crises">
+          <img id="crisis-globe-img" src="assets/ui/clock4/globe-0.webp" alt="" aria-hidden="true" draggable="false">
+          <b class="crisis-count" id="crisis-count" hidden>0</b>
+        </button>
+        <span class="clk-keys" role="group" aria-label="Game speed">
+          <button class="clk-key clk-pause" id="btn-pause" type="button" aria-label="Pause or resume" data-tip="time" data-tip-arg="0"></button>
+          <button class="clk-key" type="button" data-speed="1" aria-label="Normal speed" data-tip="time" data-tip-arg="1"></button>
+          <button class="clk-key" type="button" data-speed="2" aria-label="Fast" data-tip="time" data-tip-arg="2"></button>
+          <button class="clk-key" type="button" data-speed="4" aria-label="Very fast" data-tip="time" data-tip-arg="4"></button>
+          <button class="clk-key" type="button" data-speed="6" aria-label="Rapid" data-tip="time" data-tip-arg="6"></button>
+          <button class="clk-key" type="button" data-speed="8" aria-label="Fastest" data-tip="time" data-tip-arg="8"></button>
         </span>
-        <button class="clk-switch" id="btn-pause" aria-label="Pause or resume" data-tip="time" data-tip-arg="0"></button>
-        <span class="clk-steps" role="group" aria-label="Speed step"><button type="button" class="clk-step plus" data-speed-step="1" aria-label="Faster" data-tip="text" data-tip-text="Faster&#10;Shortcut: +"></button><button type="button" class="clk-step minus" data-speed-step="-1" aria-label="Slower" data-tip="text" data-tip-text="Slower&#10;Shortcut: −"></button></span>
       </div>
       <button class="icon-btn" id="btn-settings" aria-label="Settings" title="Settings"><img class="ui-art" src="assets/icons/ui-art/menu.webp" alt="" aria-hidden="true" draggable="false"></button>
     </div>

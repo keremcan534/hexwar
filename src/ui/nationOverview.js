@@ -278,12 +278,12 @@ Development fund: ${state.fund} IC.`)}>${state.output} IC/wk <small>fund ${state
   for (let i = 0; i < RECENT_EVENTS; i++) {
     const row = events[i];
     if (!row) {
-      eventRows.push(`<li class="is-empty"><span></span><span>${i === 0 ? 'Nothing of note yet.' : ''}</span><time></time></li>`);
+      eventRows.push(`<li class="is-empty"><i></i><time></time><span>${i === 0 ? 'Nothing of note yet.' : ''}</span></li>`);
       continue;
     }
     const tone = NOTIFY[row.kind]?.tone ?? 'info';
     eventRows.push(`<li class="tone-${tone}" ${tip(row.title)}>${glyph(NOTIFY_GLYPH[row.kind] ?? 'info')}
-      <span>${esc(row.title)}</span><time>${dateLabel(row.turn)}</time></li>`);
+      <time>${dateLabel(row.turn)}</time><span>${esc(row.title)}</span></li>`);
   }
   const recent = `<section class="nov-panel nov-events">
       ${panelHead('burst', 'Recent Events', linkButton('chronicle', 'View All Events'))}

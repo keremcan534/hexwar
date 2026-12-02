@@ -87,6 +87,17 @@ const span = (weeks) => (weeks < 104 ? `${weeks} wk` : `${Math.round(weeks / 52)
  * kontrol olarak. Her seçeneğin kartı etkisini ve engelini söyler; ilk tık
  * onay ister (state.confirm), ikinci tık yasayı çıkarır.
  */
+// Dar kartta seçenek, yasanın adını tekrar etmez: "Conscription" satırında "Volunteer · Limited …".
+// Uzun adlar düğmede üç noktayla kesiliyordu; tam ad bilgi kartında.
+const LAW_SHORT = {
+  labour: ['10-hour day', 'Standard', 'Long hours'],
+  conscription: ['Volunteer', 'Limited', 'Extensive', 'Total'],
+  economy: ['Civilian', 'Partial', 'War', 'Total war'],
+  trade: ['Closed', 'Limited', 'Export', 'Free'],
+  citizenship: ['Residency', 'Limited', 'Full'],
+  education: ['No schools', 'Primary', 'Universal'],
+};
+
 function lawCard(world, nation, lawId, confirm, { compact = false } = {}) {
   const law = LAWS[lawId];
   const current = lawIndex(nation, lawId);
@@ -95,7 +106,7 @@ function lawCard(world, nation, lawId, confirm, { compact = false } = {}) {
     const blockers = view?.options[index]?.blockers ?? [];
     const key = `law:${lawId}:${index}`;
     return {
-      label: confirm === key ? 'Confirm?' : esc(option.name),
+      label: confirm === key ? 'Confirm?' : esc((compact && LAW_SHORT[lawId]?.[index]) || option.name),
       on: index === current,
       confirm: confirm === key,
       blocked: blockers.length > 0 && index !== current,
@@ -434,8 +445,10 @@ export function renderBudget(game, me, state) {
 
   const feedNow = feedTarget(me);
   const pending = base && Math.abs(feedNow - base.week) > 1e-6;
-  const heroRight = `${projected ? badge('projected · week 1', 'dim') : ''}${auto ? badge('auto', 'pos') : badge('manual', 'dim')}
-    <button class="k-btn sm" data-uc-feed-auto${auto ? ` disabled${tipAttr({ text: 'The ministry already sets the handle. Drag it to take it over.' })}` : tipAttr({ text: AUTO_FEED_TIP })}>Auto</button>`;
+  // Tek söz: bakanlıktaysa damga, oyuncudaysa geri verme düğmesi ("AUTO" + kapalı "Auto" iki kez aynı şeydi).
+  const heroRight = `${projected ? badge('projected · week 1', 'dim') : ''}${auto
+    ? `<span${tipAttr({ text: 'Auto\nThe ministry sets the handle. Drag it to take it over.' })}>${badge('auto', 'pos')}</span>`
+    : `<button class="k-btn sm" data-uc-feed-auto${tipAttr({ text: AUTO_FEED_TIP })}>Set to Auto</button>`}`;
   const hero = panel('This week\'s output', base ? barHtml(base, split) + barCaption(base, split) : empty('No output yet.'), {
     sub: pending && !projected ? `×${num(feedNow, 2)} from next week` : '',
     right: heroRight,
@@ -445,16 +458,16 @@ export function renderBudget(game, me, state) {
   // --- Faturalar ------------------------------------------------------------
   const perRegiment = bills.land > 0 ? bills.army / bills.land : 0;
   const school = LAWS.education.options[lawIndex(me, 'education')];
+  // Tek sayı: tam ödenirken borç ile ödenen aynıdır; yalnız krizde "ödenen / borç" yazılır.
+  const paidOf = (paid, owed) => (paid < owed - 0.005 ? `${num(paid, 2)} <small>of ${num(owed, 2)}</small>` : num(owed, 2));
   const billRow = (icon, label, sub, owed, tip) => {
     const idle = owed < 0.005;
     const ofRoom = bills.room > 0 ? Math.min(1, owed / bills.room) : 0;
     return `<div class="ec-brow${idle ? ' idle' : ''}"${tipAttr({ text: tip })}>
       <span class="k-row-ico">${icon}</span>
       <span class="ec-bname">${label}${sub ? `<small>${sub}</small>` : ''}</span>
+      <span class="ec-bval">${idle ? '—' : paidOf(owed * bills.s, owed)}</span>
       <span class="ec-bbar"><i style="width:${(ofRoom * 100).toFixed(1)}%"></i></span>
-      <span class="r">${idle ? '—' : num(owed, 2)}</span>
-      <span class="r">${idle ? '' : pct(output > 0 ? owed / output : 0)}</span>
-      <span class="r">${idle ? '' : num(owed * bills.s, 2)}</span>
     </div>`;
   };
   const billRows = [
@@ -468,9 +481,9 @@ export function renderBudget(game, me, state) {
       'Martial law\nHolding down a national movement costs a weekly bill while it lasts.'),
   ].join('');
   const billsTable = `<div class="ec-bills">
-      <div class="ec-brow head"><span></span><span>Bill</span><span${tipAttr({ text: 'Share of the ceiling\nHow much of the bill ceiling each bill takes.' })}>Of the ceiling</span><span class="r">Owed / wk</span><span class="r">Of output</span><span class="r">Paid</span></div>
+      <div class="ec-brow head"><span></span><span>Bill</span><span class="r">Per week</span><span${tipAttr({ text: 'Share of the ceiling\nHow much of the bill ceiling each bill takes.' })}>Of the ceiling</span></div>
       ${billRows}
-      <div class="ec-brow total"><span></span><span class="ec-bname">Total</span><span class="ec-bbar total${crisis ? ' neg' : ''}"><i style="width:${(Math.min(1, billShare) * 100).toFixed(1)}%"></i></span><span class="r">${num(bills.owed, 2)}</span><span class="r">${pct(output > 0 ? bills.owed / output : 0)}</span><span class="r ${crisis ? 'neg' : ''}">${num(bills.paid ?? bills.owed, 2)}</span></div>
+      <div class="ec-brow total"><span></span><span class="ec-bname">Total</span><span class="ec-bval${crisis ? ' neg' : ''}">${paidOf(bills.paid ?? bills.owed, bills.owed)}</span><span class="ec-bbar total${crisis ? ' neg' : ''}"><i style="width:${(Math.min(1, billShare) * 100).toFixed(1)}%"></i></span></div>
     </div>
     <div class="ec-ceil"${tipAttr({ text: `Bill ceiling\n${pct(cap)} of output may go to bills. The Requisition the Economy decision raises it for half a year.` })}>
       <small>Ceiling</small>${meter(billShare, { tone: crisis ? 'neg' : billShare > 0.8 ? 'warn' : 'pos', mark: 1, wide: true })}
@@ -535,8 +548,8 @@ export function renderBudget(game, me, state) {
     return `<div class="ec-flow${idle ? ' idle' : ''}"${tipAttr('ledger', id)}>
         <span class="ec-flow-ico">${fundArt(id)}</span>
         <span class="ec-flow-name">${esc(LEDGER_LINES[id]?.label ?? id)}</span>
-        <span class="ec-flow-bar ${value < 0 ? 'out' : 'in'}"><i style="width:${((Math.abs(value) / flowMax) * 100).toFixed(1)}%"></i></span>
         <b class="${idle ? '' : tone(value)}">${idle ? '—' : signed(value)}</b>
+        <span class="ec-flow-bar ${value < 0 ? 'out' : 'in'}"><i style="width:${((Math.abs(value) / flowMax) * 100).toFixed(1)}%"></i></span>
       </div>`;
   };
   const net = view.settled
@@ -549,7 +562,7 @@ export function renderBudget(game, me, state) {
     ? `<div class="ec-flows">
         <div class="ec-flow-col"><small>In · ${when_}</small>${ins.map(flowRow).join('')}</div>
         <div class="ec-flow-col"><small>Out · ${when_}</small>${outs.map(flowRow).join('')}
-          <div class="ec-flow net"><span class="ec-flow-ico"></span><span class="ec-flow-name">Net</span><span></span><b class="${tone(net)}">${signed(net)}</b></div>
+          <div class="ec-flow net"><span class="ec-flow-ico"></span><span class="ec-flow-name">Net</span><b class="${tone(net)}">${signed(net)}</b></div>
         </div>
       </div>`
     : '';
@@ -1502,7 +1515,7 @@ export function renderCultures(game, me, state) {
     : '<span class="k-dim">—</span>');
   // --- Halklar: satır seçilir; politika rozetleri ------------------------
   const psort = state.sort?.cultures ?? null;
-  const peopleHead = `<div class="k-prow head">${Object.keys(PEOPLE_COLS).map((key) => sortHead('cultures', key, PEOPLE_COLS, psort)).join('')}<span>Policy</span></div>`;
+  const peopleHead = `<div class="k-prow head">${Object.keys(PEOPLE_COLS).map((key) => sortHead('cultures', key, PEOPLE_COLS, psort)).join('')}</div>`;
   const peopleRows = sortRows(view.peoples, psort, PEOPLE_COLS).slice(0, 16).map((row) => {
     const status = row.primary ? badge('primary', 'gold') : row.accepted ? badge('accepted', 'pos') : badge('no rights', 'dim');
     const forced = forcedAssimilation(me, row.id);
@@ -1510,24 +1523,23 @@ export function renderCultures(game, me, state) {
     const policy = [
       forced ? badge('forced', 'neg') : '',
       reservation ? badge('reservation', 'neg') : '',
-    ].join('') || '<span class="k-dim">—</span>';
+    ].join('');
     return `<button type="button" class="k-prow k-prow-pick${pick?.id === row.id ? ' on' : ''}" data-uc-people="${row.id}"${tipAttr('culture', row.id)}>
       <span class="k-prow-name"><i style="background:${row.color}"></i><b>${esc(row.name)}</b>${status}</span>
       <span class="k-prow-share">${meter(row.share, { tone: row.accepted ? 'pos' : 'warn' })}<b>${pct(row.share)}</b><small>${formatPopulation(row.people)}</small></span>
       <span class="k-prow-where"><span><b>${row.states}</b> state${row.states === 1 ? '' : 's'}</span><small>${row.majority ? `majority in ${row.majority}` : 'minority everywhere'}</small></span>
       <span class="k-prow-unrest">${meter(row.unrest / 10, { tone: row.unrest >= 6 ? 'neg' : row.unrest >= 3 ? 'warn' : 'pos', mark: 0.6 })}<b>${num(row.unrest, 1)}</b></span>
-      <span class="k-prow-move">${stageChip(row.movement)}</span>
-      <span class="k-prow-acts">${policy}</span>
+      <span class="k-prow-move">${policy || stageChip(row.movement)}</span>
     </button>`;
   }).join('');
 
   // --- Huzursuz state'ler, sebebiyle ------------------------------------
-  const restlessRows = view.restless.map((row) => {
+  const restlessRows = view.restless.slice(0, RESTLESS_ROWS).map((row) => {
     const culture = world.cultures?.[row.culture];
     const rising = row.target > row.unrest + 0.15;
     const falling = row.target < row.unrest - 0.15;
-    const causes = row.causes.slice(0, 2).map((c) => `<span class="k-cause">${esc(c.label)} <b>+${num(c.value, 1)}</b></span>`).join('')
-      + row.reliefs.slice(0, 1).map((c) => `<span class="k-cause pos">${esc(c.label)} <b>${num(c.value, 1)}</b></span>`).join('');
+    // Tek satır, baş sebep: üç çip alt alta 68 px'lik satır açıyor, dört state ekranı dolduruyordu.
+    const causes = row.causes.slice(0, 1).map((c) => `<span class="k-cause">${esc(c.label)} <b>+${num(c.value, 1)}</b></span>`).join('');
     const tip = [`${row.name}: unrest ${num(row.unrest, 1)}, heading for ${num(row.target, 1)}`,
       ...row.causes.map((c) => `${c.label} +${num(c.value, 2)}`),
       ...row.reliefs.map((c) => `${c.label} ${num(c.value, 2)}`),
@@ -1539,6 +1551,9 @@ export function renderCultures(game, me, state) {
       <span class="k-rrow-comp">${Math.round(row.compliance)}%</span>
     </div>`;
   }).join('');
+
+  const restlessMore = view.restlessMore + Math.max(0, view.restless.length - RESTLESS_ROWS);
+  const restlessHead = `<div class="k-rrow head"><span>State</span><span>Unrest</span><span>Main cause</span><span${tipAttr({ text: 'Compliance\nHow far the state accepts your rule.' })}>Comply</span></div>`;
 
   // --- Ulusal hareketler --------------------------------------------------
   const moveCards = view.movements.map((row) => {
@@ -1569,19 +1584,22 @@ export function renderCultures(game, me, state) {
     <div class="k-split wide-left k-cult k-cult3">
       <div class="k-stack">
         ${panel('Peoples', `<div class="k-ptable">${peopleHead}${peopleRows}</div>`, { sub: sortLabel(psort, PEOPLE_COLS) ?? '' })}
-        ${restlessRows ? panel('Restless states', `<div class="k-rtable">${restlessRows}</div>${view.restlessMore ? `<small class="k-more">and ${view.restlessMore} calmer state${view.restlessMore === 1 ? '' : 's'}</small>` : ''}`, { sub: `out of 10 · revolt at ${view.revoltAt} · ${glyph('up', 'ctl')} rising ${glyph('down', 'ctl')} settling`, right: 'cause · compliance' }) : ''}
-        ${panel('Citizenship', lawCard(world, me, 'citizenship', state.confirm, { compact: true }))}
+        ${restlessRows ? panel('Restless states', `<div class="k-rtable">${restlessHead}${restlessRows}</div>${restlessMore ? `<small class="k-more">and ${restlessMore} calmer state${restlessMore === 1 ? '' : 's'}</small>` : ''}`, { sub: `revolt at ${view.revoltAt} of 10` }) : ''}
       </div>
       <div class="k-stack">
         ${detail ? peopleCard(world, me, detail, state, acceptTip) : ''}
         ${settle.emptied.length || settle.ongoing ? resettleCard(settle) : ''}
       </div>
       <div class="k-stack">
-        ${panel('National movements', moveCards || empty('No movement is growing. One rises where an unaccepted people is the majority and their unrest stays above 6.'), { sub: view.movements.length ? 'act before they break away' : 'peoples without rights organise here' })}
+        ${panel('National movements', moveCards || empty('No movement is growing. One rises where an unaccepted people is the majority and their unrest stays above 6.'), { sub: view.movements.length ? 'act before they break away' : '' })}
         ${focusCard(world, me)}
+        ${panel('Citizenship', lawCard(world, me, 'citizenship', state.confirm, { compact: true }))}
       </div>
     </div>`;
 }
+
+/** Huzursuz state satırı: sütun 1536×864'te kaydırmadan sığar, kalanı tek cümle. */
+const RESTLESS_ROWS = 7;
 
 /** Halklar tablosunun sıralanabilir sütunları (kit.sortHead); hareketi olmayan halk sonda. */
 const PEOPLE_COLS = {
@@ -1702,6 +1720,8 @@ const HEMI_SEATS = 100;
 
 /** Rota karesinin kenarı (px). Tık ve nişan aynı ölçüyü okur. */
 const COURSE_PAD = 136;
+/** Levhanın çerçevesi karenin dışındadır: resim 432 px, çerçevesi 23 px, içi 386 px = COURSE_PAD. */
+const COURSE_RIM = (23 / 386) * COURSE_PAD;
 /** Tıkla kurulan rotanın finansmanı: açık kademe ya da Düşük (tık işleyicisiyle tek kural). */
 const courseClickBudget = (me) => (me.politics.courseBudget > 0 ? me.politics.courseBudget : 0.15);
 
@@ -1726,6 +1746,9 @@ function coursePreview(me, x, y) {
     ? `Click: steer toward the ${PARTIES[view.toward].name} — ~${view.weeks} weeks, −${view.weeklyCost.toFixed(1)} PP a week`
     : 'Click: hold the course here';
 }
+/** Küçük denetimlerin 3B parçaları (scripts/art/bake_controls.py). */
+const PARTS3D = 'assets/ui/parts3d';
+const SEAT_R = 6.6;
 function hemicycle(support) {
   const parties = HEMI_ORDER.map((id) => support.find((party) => party.id === id)).filter(Boolean);
   if (!parties.length) return '';
@@ -1762,7 +1785,7 @@ function hemicycle(support) {
   spots.sort((p, q) => q.a - p.a || p.row - q.row);
   let at = 0;
   const groups = parties.map((party, pi) => {
-    const dots = spots.slice(at, at + seats[pi]).map((spot, k) => `<circle cx="${spot.x.toFixed(1)}" cy="${spot.y.toFixed(1)}" r="5.6" style="--i:${at + k}"/>`).join('');
+    const dots = spots.slice(at, at + seats[pi]).map((spot, k) => `<image href="${PARTS3D}/koltuk-${party.id}${party.ruling ? '-on' : ''}.webp" x="${(spot.x - SEAT_R).toFixed(1)}" y="${(spot.y - SEAT_R).toFixed(1)}" width="${SEAT_R * 2}" height="${SEAT_R * 2}" style="--i:${at + k}"/>`).join('');
     at += seats[pi];
     return `<g class="k-hemi-party${party.ruling ? ' is-ruling' : ''}" fill="${party.color}"${tipAttr('party', party.id)}>${dots}</g>`;
   }).join('');
@@ -1806,9 +1829,7 @@ export function renderPolitics(game, me, state) {
     if (!c) return '';
     const S = COURSE_PAD;
     const px = (v) => (((v + 1) / 2) * S).toFixed(1);
-    const tints = Object.entries(c.corners).map(([id, [x, y]]) => `<rect x="${x < 0 ? 0 : S / 2}" y="${y < 0 ? 0 : S / 2}" width="${S / 2}" height="${S / 2}" fill="${PARTIES[id].color}" opacity="0.13"/>`).join('');
-    const grid = [0.25, 0.75].map((f) => `<line x1="${S * f}" y1="0" x2="${S * f}" y2="${S}"/><line x1="0" y1="${S * f}" x2="${S}" y2="${S * f}"/>`).join('');
-    const corners = Object.entries(c.corners).map(([id, [x, y]]) => `<circle class="k-course-party" cx="${px(x)}" cy="${px(y)}" r="6" fill="${PARTIES[id].color}"/>`).join('');
+    const corners = Object.entries(c.corners).map(([id, [x, y]]) => `<image href="${PARTS3D}/koltuk-${id}-on.webp" x="${px(x) - 8}" y="${px(y) - 8}" width="16" height="16"/>`).join('');
     // Hedef: açık pirinç halka + artı (ortası boş), rotadan ona kesik yol.
     // Bugünkü yer: dolu krem nokta. İkisi biçimden ayrılır, renkten değil.
     const target = c.heading ? `<g class="k-course-target">
@@ -1821,14 +1842,12 @@ export function renderPolitics(game, me, state) {
       <div class="k-course-pad">
         <span class="k-course-ax n">Order</span><span class="k-course-ax w">Elite</span>
         <svg class="k-course-sq${c.heading ? ' set' : ''}" data-uc-course viewBox="0 0 ${S} ${S}" width="${S}" height="${S}" role="img" aria-label="Course of the state: click to set a heading, right-click to stop">
-          <rect class="k-course-bg" x="0" y="0" width="${S}" height="${S}"/>${tints}
-          <g class="k-course-grid">${grid}</g>
-          <line class="k-course-axis" x1="${S / 2}" y1="0" x2="${S / 2}" y2="${S}"/><line class="k-course-axis" x1="0" y1="${S / 2}" x2="${S}" y2="${S / 2}"/>
-          <rect class="k-course-frame" x="0.75" y="0.75" width="${S - 1.5}" height="${S - 1.5}" rx="2"/>
+          <image class="k-course-plate" href="${PARTS3D}/rota.webp" x="${-COURSE_RIM}" y="${-COURSE_RIM}" width="${S + COURSE_RIM * 2}" height="${S + COURSE_RIM * 2}"/>
+          <rect class="k-course-hit" x="0" y="0" width="${S}" height="${S}"/>
           ${c.heading ? '' : `<g class="k-course-hint"><rect x="${S / 2 - 54}" y="${S * 0.68}" width="108" height="17" rx="8.5"/><text x="${S / 2}" y="${S * 0.68 + 12.2}" text-anchor="middle">Click to set a course</text></g>`}
           ${corners}${target}
           <g class="k-course-ghost"><line x1="${px(c.course.x)}" y1="${px(c.course.y)}" x2="${px(c.course.x)}" y2="${px(c.course.y)}"/><g><circle r="7.5"/><path d="M-12 0h6M6 0h6M0 -12v6M0 6v6"/></g></g>
-          <circle class="k-course-now" cx="${px(c.course.x)}" cy="${px(c.course.y)}" r="5"/>
+          <image class="k-course-now" href="${PARTS3D}/rota-igne.webp" x="${px(c.course.x) - 9}" y="${px(c.course.y) - 9}" width="18" height="18"/>
         </svg>
         <span class="k-course-ax e">Masses</span><span class="k-course-ax s">Reform</span>
       </div>
@@ -1851,7 +1870,7 @@ export function renderPolitics(game, me, state) {
       <span class="k-party-fx">${effectChips(party.effects)}</span>
       <span class="k-party-sup">${meter(party.support / 100, { tone: 'party' })}<b>${Math.round(party.support)}%</b></span>
       <span class="k-party-acts">
-        ${appoint ? `<button class="k-btn sm${confirming ? ' confirming' : ''}" data-uc-appoint="${party.id}"${blockedAttr(party.appointBlockers)}>${confirming ? 'Confirm' : 'Appoint · 80'}</button>` : ''}
+        ${party.ruling ? badge('in government', 'gold') : ''}${appoint ? `<button class="k-btn sm${confirming ? ' confirming' : ''}" data-uc-appoint="${party.id}"${blockedAttr(party.appointBlockers)}>${confirming ? 'Confirm' : 'Appoint · 80'}</button>` : ''}
       </span>
     </div>`;
   }).join('');
