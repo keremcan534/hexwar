@@ -1,7 +1,7 @@
 // AÇILIŞ FİLMİ (2026-11-29, Kerem: "oyun açılırken arayüz buglu geliyor, dandik bir oyun gibi
 // açılıyor"). Soğuk profil (hx her koşuda yeni profil açar), CDP screencast ile her kare:
-// sayfa açılışı → menü → yeni kampanya → ülke seçimi → oyun. Kareler zaman damgasıyla
-// yazılır, sonunda aşama başına kontakt sayfası çıkar (python, PIL).
+// sayfa açılışı → menü → yeni kampanya → ülke seçimi → imza masası → oyun. Kareler zaman
+// damgasıyla yazılır, kontakt sayfasını scripts/ui/film-sheet.py çıkarır (python, PIL).
 //   node scripts/ui/hx.mjs --plan scripts/ui/boot-film.plan.mjs --gpu --no-boot --w 1536 --h 864 \
 //     --server http://127.0.0.1:41971 --out .shots/acilis-film/once
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,8 @@ export default async function plan(hx) {
   await hx.send('Page.startScreencast', { format: 'jpeg', quality: 70, maxWidth: 960, maxHeight: 540, everyNthFrame: 1 });
   const marks = [];
   const mark = (what) => marks.push({ what, ms: Date.now() - t0 });
-  await hx.send('Page.navigate', { url: `${hx.SERVER}/` }).catch(() => {});
+  // Q: sorgu eki (ör. Q='?deniz=0'), boot-timing.plan.mjs gibi.
+  await hx.send('Page.navigate', { url: `${hx.SERVER}/${process.env.Q ?? ''}` }).catch(() => {});
   mark('navigate');
   // Menü görününceye dek (ya da 25 sn) bekle; arada kareler akar.
   const until = async (expr, ms) => {
@@ -50,9 +51,18 @@ export default async function plan(hx) {
   mark(`picker ${pickerOpen}`);
   phase = '3-secim';
   await hx.sleep(2500);
-  phase = '4-oyun';
+  phase = '4-imza';
   mark('play');
   await hx.ev(`(() => { document.querySelector('#nation-picker [data-play]')?.click(); return 1; })()`).catch(() => {});
+  // İmza masası (ui/signature.js) oyuncuyu bekler; Esc varsayılan mührü basıp geçer.
+  if (await until(`document.querySelector('.sig-layer')`, 15000)) {
+    mark('imza');
+    await hx.sleep(1500);
+    await hx.key('Escape');
+    await until(`!document.querySelector('.sig-layer')`, 8000);
+  }
+  phase = '5-giris';
+  mark('imza-bitti');
   await until(`!document.body.classList.contains('picker-open') && ${bootDone}`, 30000);
   mark('in-game');
   await hx.sleep(4000);

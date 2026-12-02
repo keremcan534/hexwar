@@ -16,7 +16,6 @@
   <!-- Açılış perdesi (ui/boot.css): katmansız ve zincirden ÖNCE; ilk boyamada perde hazır,
        boş HUD iskeleti hiç görünmez. data-light-copy: tema çevirisi bu dosyayı atlar. -->
   <link rel="stylesheet" href="src/ui/boot.css" data-light-copy="boot" />
-  <link rel="preload" as="image" href="assets/menu/eye-mark.png" />
   <style id="css-cascade">
     /* light-*: açık temanın çevrilmiş kopyaları; dark-*: koyu temanın yazı
        tabanı (ikisi de ui/theme.js, aynı anda yalnız biri takılır). Önemli
@@ -54,20 +53,12 @@
   </style>
 </head>
 <body>
-  <!-- AÇILIŞ VE YÜKLEME PERDESİ (ui/boot.js): intro, dünya kurulurken ve oyuna girerken
-       yükleme ekranı. Büyük modül ağacı inene dek bu durur; hazır olunca soluklaşır. -->
-  <div id="boot" data-state="intro" aria-live="polite">
-    <i class="boot-grain" aria-hidden="true"></i>
-    <div class="boot-intro" aria-hidden="true">
-      <img class="boot-mark" src="assets/menu/eye-mark.png" alt="" draggable="false" />
-      <span class="boot-eyebrow">The Age of Steel · 1900 – 1945</span>
-      <h1 class="boot-title">Imperial Eye</h1>
-      <img class="boot-rule" src="assets/ui/crest/divider.webp" alt="" draggable="false" />
-      <span class="boot-skip">Click to skip</span>
-    </div>
+  <!-- AÇILIŞ VE YÜKLEME PERDESİ (ui/boot.js): açılışta koyu ve boş (intro yok); dünya
+       kurulurken, oyuna girerken ve kayıt okunurken yükleme ekranı. Büyük modül ağacı
+       inene dek bu durur; hazır olunca soluklaşır ve menünün giriş sahnesi oynar. -->
+  <div id="boot" data-state="blank" aria-live="polite">
     <div class="boot-load">
       <img class="boot-photo" alt="" draggable="false" decoding="async" />
-      <i class="boot-veil" aria-hidden="true"></i>
       <div class="boot-panel">
         <span class="boot-kicker">Imperial Eye</span>
         <h2 class="boot-heading"></h2>
@@ -601,7 +592,7 @@
        kurulmalı. Bağlayıcı main.js'ten SONRA gelir. ?deniz=0 ile ikisi de
        hiçbir şey yapmaz ve oyun bugünkü hâliyle açılır. -->
   <script src="lab/dev-kanca.js"></script>
-  <!-- Perde denetçisi bağımlılıksızdır, büyük ağaçtan önce koşar (intro modüller inerken oynar). -->
+  <!-- Perde denetçisi bağımlılıksızdır, büyük ağaçtan önce koşar (tuş bekçisi ve ?boot=fast hemen geçerli). -->
   <script type="module" src="src/ui/boot.js"></script>
   <script type="module" src="src/main.js"></script>
   <script type="module" src="lab/entegre.js"></script>

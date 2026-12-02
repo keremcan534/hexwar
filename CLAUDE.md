@@ -99,10 +99,12 @@ Mimari ve tasarım kararları için [README.md](README.md).
   ulus defteri, parşömen üstünde diplomatik durum levhası (`ui/dipSituation.js`, yalnız okur),
   üç kısa kart ve seçili ulusun şeridi (dosyanın eylem kutuları, `dossierActions`).
 - 2026-11-29 gece paketi (Kerem: "arayüzdeki yapay zekalığı sök, gerekirse Blender'da yap"):
-  - Açılış perdesi `ui/boot.js` + `boot.css` (katmansız, ilk karede): intro oturumda bir kez,
-    dünya kurulumu ve oyuna giriş dönem fotoğraflı yükleme ekranının arkasında, oyun hazır
-    olunca tek soluklaşma. `hx.mjs` normal açılışta `&boot=fast` ekler; açılışı sınayan planlar
-    `--no-boot` ile kendi gezinir (`scripts/ui/boot-*.plan.mjs`).
+  - Açılış perdesi `ui/boot.js` + `boot.css` (katmansız, ilk karede): intro YOK (Kerem: "kesikli
+    efektler"), açılışta perde koyu ve boş, hazır olunca soluklaşır ve menünün giriş sahnesi
+    oynar; dünya kurulumu ve oyuna giriş dönem fotoğraflı yükleme ekranının arkasında. Perdede
+    kod efekti yok: fotoğrafın tonu pişmiştir (`scripts/art/bake-boot-photos.py` →
+    `assets/ui/boot/`), hareket yalnız opaklık. `hx.mjs` normal açılışta `&boot=fast` ekler;
+    açılışı sınayan planlar `--no-boot` ile kendi gezinir (`scripts/ui/boot-*.plan.mjs`).
   - Ana menünün arka planı dört ideoloji sahnesidir (Kerem 2026-11-29, CoH2'nin taraf seçicisi):
     sağ üstte dört bayrak (`ui/menuIdeology.js`, `src/menuIdeology.css`) seçimi hatırlar ve
     arka plandaki Blender döngüsünü değiştirir; yeni video eskisinin üstünde erir

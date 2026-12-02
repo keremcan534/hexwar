@@ -2,30 +2,37 @@
 // kurulurken boş HUD iskeleti, menüden önce ham harita, "Begin Campaign"de ~2.4 sn ve
 // "Play"de ~8.5 sn donuk ekran ve ani kesmeler görünüyordu (ölçüm: scripts/ui/
 // boot-film.plan.mjs). Perde index.html'de ilk karede durur; bu modül bağımlılıksızdır
-// ve main.js'ten ÖNCE ayrı bir <script type=module> olarak koşar (büyük modül ağacı
-// inerken intro oynasın). main.js ve menü aynı örneği import edip perdeyi yönetir.
+// ve main.js'ten ÖNCE ayrı bir <script type=module> olarak koşar (tuş bekçisi ve
+// ?boot=fast büyük modül ağacı inmeden geçerli olsun). main.js ve menü aynı örneği
+// import edip perdeyi yönetir.
+//
+// İntro YOK (Kerem 2026-11-29: "giriş animasyonu iyi değil, resim görüyoz, kesikli
+// efektler var; giriş menü animasyonu iyi"): açılışta perde koyu ve boştur, hazır olunca
+// soluklaşır ve menünün kendi giriş sahnesi oynar. Boş perdede adım yazısı da yazılmaz.
+// Yükleme ekranı (fotoğraf, başlık, gösterge) yalnız dünya kurulurken, oyuna girerken,
+// kayıt okunurken ve menüyle oyun arasında; hareketi yalnız opaklık ve gösterge şeridi.
 //
 // Kural: ağır iş perdenin ARKASINDA yapılır, perde ancak gösterilecek ekran hazır
 // olunca (yazı tipleri, resim, ilk harita kareleri, ısıtma) tek soluklaşmayla kalkar.
 // Simülasyona dokunmaz: dünya üretiminin sırası ve zarı aynıdır; perde yalnız işten
 // önce iki kare verir ki ekran boyansın.
 //
-// ?boot=fast: intro ve perdeler yok, akış eskisi gibi anlıktır (başsız test koşucusu
-// hx.mjs bunu kullanır: ekran görüntüleri perdeyi yakalamasın).
+// ?boot=fast: perdeler yok, akış eskisi gibi anlıktır (başsız test koşucusu hx.mjs bunu
+// kullanır: ekran görüntüleri perdeyi yakalamasın).
 
 const params = new URLSearchParams(location.search);
 const FAST = params.get('boot') === 'fast';
-const INTRO_KEY = 'hw-intro-seen';
-/** İntronun kendi süresi (CSS anahtar kareleri ~2.7 sn'de oturur); erken bitmez. */
-const INTRO_MS = 3100;
 /** Isıtma beklemesinin tavanı: çok yavaş makinede perde sonsuza dek kalmasın. */
 const WARM_CAP_MS = 6500;
+/** Fotoğraf çözülmeden perde inmez; tavan: bozuk ya da yavaş dosya geçişi kilitlemesin. */
+const PHOTO_CAP_MS = 700;
 
+// Fotoğrafın tonu dosyaya pişmiştir (scripts/art/bake-boot-photos.py): CSS filtresi yok.
 const PHOTO = {
-  load: 'assets/menu/harbour-dawn.jpg',
-  world: 'assets/menu/coast-fort.jpg',
-  enter: 'assets/menu/palace-hall.jpg',
-  menu: 'assets/menu/palace-square.jpg',
+  load: 'assets/ui/boot/harbour-dawn.jpg',
+  world: 'assets/ui/boot/coast-fort.jpg',
+  enter: 'assets/ui/boot/palace-hall.jpg',
+  menu: 'assets/ui/boot/palace-square.jpg',
 };
 
 const TIPS = [
@@ -45,6 +52,20 @@ export function frames(n = 2) {
   return new Promise((resolve) => {
     let left = n;
     const tick = () => (--left <= 0 ? resolve() : requestAnimationFrame(tick));
+    requestAnimationFrame(tick);
+  });
+}
+
+/**
+ * Saati taze bir kare. Uzun bir görevden sonraki ilk karenin zamanı görevden ÖNCEki
+ * andır; o karede başlayan animasyon geçmişte başlamış sayılır: menünün giriş sahnesi
+ * 1.1 sn'lik görevin ardından ilk karesinde bitmiş görünüyordu (ölçüldü, açılışta deniz
+ * ve yaşayan dünya kurulurken). Tavan: sürekli meşgul iş parçacığında beklemez.
+ */
+function freshFrame(cap = 30) {
+  return new Promise((resolve) => {
+    let left = cap;
+    const tick = (ts) => (performance.now() - ts < 40 || --left <= 0 ? resolve() : requestAnimationFrame(tick));
     requestAnimationFrame(tick);
   });
 }
@@ -97,7 +118,6 @@ class Boot {
   constructor() {
     this.fast = FAST || !el;
     this.state = 'done';
-    this.introDone = Promise.resolve();
     this.tipIndex = Math.floor((Date.now() / 1000) % TIPS.length);
     if (!el) return;
     if (this.fast) {
@@ -105,34 +125,15 @@ class Boot {
       return;
     }
     this.graceUntil = 0;
+    this.state = 'blank';
+    el.dataset.state = 'blank';
     this.guardKeys();
-    fontsReady().then(() => el.classList.add('fonts'));
-    let seen = false;
-    try { seen = sessionStorage.getItem(INTRO_KEY) === '1'; } catch {}
-    if (!seen) {
-      try { sessionStorage.setItem(INTRO_KEY, '1'); } catch {}
-      this.playIntro();
-    } else {
-      this.load({ kicker: 'Imperial Eye', heading: 'The Age of Steel', step: 'Opening the archives…', p: 0.1, photo: PHOTO.load });
-    }
-  }
-
-  /** İntro: atlanabilir (tık, Esc, Space, Enter). Bitince ya da atlanınca çözülür. */
-  playIntro() {
-    this.state = 'intro';
-    el.dataset.state = 'intro';
-    el.classList.add('is-playing');
-    let skip;
-    const skipped = new Promise((resolve) => { skip = resolve; });
-    this.skip = skip;
-    el.addEventListener('pointerdown', () => skip(), { once: true });
-    this.introDone = Promise.race([wait(INTRO_MS), skipped]);
   }
 
   /**
-   * Perde açıkken (ve kalktıktan sonraki kısa payda) Esc/Space/Enter oyuna gitmez: intro
-   * atlanırken basılan Space, perde kalkar kalkmaz odaktaki "Begin Campaign"e düşüp
-   * yeni dünya kuruyordu (ölçüldü). Perde yokken dinleyici hiçbir şey yapmaz.
+   * Perde açıkken (ve kalktıktan sonraki kısa payda) Esc/Space/Enter oyuna gitmez: menü
+   * perdenin arkasında açılıp "Begin Campaign"i odaklar; perde açıkken basılan Space o
+   * düğmeye düşüp yeni dünya kuruyordu (ölçüldü). Perde yokken dinleyici hiçbir şey yapmaz.
    */
   guardKeys() {
     window.addEventListener('keydown', (event) => {
@@ -140,7 +141,6 @@ class Boot {
       if (!covered || !['Escape', ' ', 'Enter'].includes(event.key)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      this.skip?.();
     }, true);
   }
 
@@ -159,9 +159,12 @@ class Boot {
     if (p != null) this.progress(p, creep);
   }
 
-  /** Adım yazısı ve gösterge hedefi. `creep` ms: hedefe yavaşça sürün (uzun, ölçülemeyen adım). */
+  /**
+   * Adım yazısı ve gösterge hedefi. `creep` ms: hedefe yavaşça sürün (uzun, ölçülemeyen
+   * adım). Yalnız yükleme görünümünde: açılıştaki boş perdeye yazı düşmez.
+   */
   step(text, p = null, creep = 0) {
-    if (!el || this.fast || this.state === 'done') return;
+    if (!el || this.fast || this.state !== 'load') return;
     if (text != null) part('.boot-step').textContent = text;
     if (p != null) this.progress(p, creep);
   }
@@ -184,7 +187,12 @@ class Boot {
       el.dataset.state = 'load';
       el.classList.add('is-covering');
       this.load(view);
-      await frames(1);
+      // Fotoğraf çözülmeden perde inmez: oyuna girişte perde fotoğrafsız indi, resim
+      // sonradan kesmeyle geldi (ölçüldü, boot-film).
+      await decoded(part('.boot-photo'), PHOTO_CAP_MS);
+      // Görünmez hâli bir kez hesaplanmalı: display:none'dan çıkan öğe aynı karede
+      // opak olursa geçiş oynamaz, perde ani belirir (Play'de ölçüldü).
+      void el.offsetWidth;
       el.classList.add('is-in');
       await wait(motionOff() ? 60 : 300);
       el.classList.remove('is-covering', 'is-in');
@@ -196,22 +204,17 @@ class Boot {
 
   /**
    * Hazır olunca perdeyi kaldır. `ready`: beklenecek sözler (yazı tipi, resim, ısıtma).
-   * İntro sürüyorsa önce o biter; intro bitip iş sürüyorsa yükleme görünümüne geçilir.
+   * `after` (menünün giriş sahnesi) soluklaşmayla AYNI karede başlar: ikisi de
+   * birleştiricide oynar, ardından gelen uzun görev (deniz kurulumu) birini perdenin
+   * arkasında bitirip ötekini bekletemez.
    */
   async reveal(ready = [], { after = null } = {}) {
     if (!el || this.fast) { after?.(); return; }
-    const all = Promise.all([fontsReady(), ...ready]);
-    if (this.state === 'intro') {
-      await this.introDone;
-      // İntro bitti, iş bitmediyse boş kadrajda beklemek yerine yükleme görünümü.
-      const pending = await Promise.race([all.then(() => false), wait(80).then(() => true)]);
-      if (pending) this.load({ heading: 'The Age of Steel', step: 'Opening the archives…', p: 0.55, creep: 5000 });
-    }
-    await all;
-    this.progress(1);
+    await Promise.all([fontsReady(), ...ready]);
+    if (this.state === 'load') this.progress(1);
     await frames(2);
+    await freshFrame();
     after?.();
-    await frames(1);
     el.classList.add('is-leaving');
     await wait(motionOff() ? 120 : 440);
     this.finish();
@@ -222,7 +225,7 @@ class Boot {
     this.graceUntil = performance.now() + 400;
     this.state = 'done';
     el.dataset.state = 'done';
-    el.classList.remove('is-leaving', 'is-playing', 'is-covering', 'is-in');
+    el.classList.remove('is-leaving', 'is-covering', 'is-in');
   }
 
   /** Kısa geçiş: perde in, iş, perde kalk (menü ↔ seçim gibi hafif adımlar). */
