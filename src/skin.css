@@ -711,19 +711,38 @@
        fotoğraf setinden malzemedir. Kaynak sayfalar assets/incoming/arayuz/
        panel-parcalari.webp ve bos-durum-gravur.webp, dilim slice-sheets.py NATIVE.
    ========================================================================== */
+/* Köşe süslü bilgi çerçevesi hiçbir kutuya bağlı değil (Kerem 2026-11-29: "bu köşeler ne
+   abi"). Resmi ve vurgu eşleri (accent.css) duruyor. */
 :root { --sk-img-bilgi: url('../assets/ui/skin/bilgi-cerceve.webp'); }
 
-/* Bilgi paneli (province, ordu, filo) ve haritada yüzen öteki cam kutular (katman
-   menüsü, harita lejantı, cephe araçları): köşe süslü pirinç çerçeve camın DIŞINA
-   oturur (outset): içerik ve ölçü değişmez, süs yalnız köşede içe girer. Bildirim
-   kartı bilerek dışarıda: sol kenarının rengi olayın tonudur, kartlar üst üste dizilir. */
+/* Bilgi paneli (province, ordu, filo) ve haritada yüzen öteki kutular (katman menüsü,
+   harita lejantı, cephe araçları): kipler kutusunun dokusu, çerçevesi içerik yuvasının
+   (yuva.webp) süssüz pirinç kenarı. cerceve.webp'nin dört köşesinde de kıvrımlı süs var:
+   13 px'e küçültmek süsü kaldırmıyordu. Kenar 3 px, küçük haritanın kenarı kadar.
+   Bildirim kartı bilerek dışarıda: sol kenarı olayın tonudur.
+   Çerçeve kenarlığın kendisidir, içeriğin üstüne binmez. Dolgu her kutunun eski dış
+   ölçüsünü korur (eski 1 px kenarlık + dolgu = 3 px + yeni dolgu): cephe araçları
+   uzayınca katman menüsünü örtüyordu, lejant çipleri satır değiştiriyordu.
+   Kalınlık var()'lı blok/satır kısaltmasıyla yazılır: açık tema tabandaki "border: 1px …"
+   kopyasını bu katmanın üstüne yazar; var() taşıyan kısaltma oradan da kopyalanır ve onu
+   ezer (ui/theme.js SHORTHANDS). Düz "border" kopyalanmıyordu, açık temada 1 px kalıyordu. */
+:root { --sk-kenar: 3px; }
 .sheet,
 .layer-menu,
 .rgo-map-legend,
 .command-tools {
-  border-style: solid;
-  border-image: var(--sk-img-bilgi) 46 / 22px / 5px stretch;
+  border-block: var(--sk-kenar) solid transparent;
+  border-inline: var(--sk-kenar) solid transparent;
+  border-image: var(--sk-img-yuva) 16 / var(--sk-kenar) / 0 stretch;
+  background: var(--panel-tone), var(--sk-doku) 0 0 / 1254px 1254px repeat, var(--sk-doku-renk);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
+.sheet { padding: 14px; }
+.layer-menu { padding: 10px 14px; }
+.rgo-map-legend { padding: 2px; }
+.rgo-map-legend.mode-legend { padding: 6px; }
+.command-tools { padding: 2px 6px; }
 
 /* Kültür pastası: tırtıllı pirinç halka içinde, kenarı halkanın altına girer. */
 .pv-pie {
