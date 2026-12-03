@@ -47,7 +47,7 @@ export const GAME_EYEBROW = `${ERA_NAME} · ${START_YEAR} – ${END_YEAR}`;
  */
 const hexAspect = (cols, rows) => (cols * Math.sqrt(3)) / (rows * 1.5);
 /** Alt şeritteki sürüm künyesi. Kayıt biçimi sürümü de burada okunur. */
-export const BUILD_LABEL = `v0.1.0 · save ${SAVE_VERSION}`;
+export const BUILD_LABEL = `v0.6.0 · save ${SAVE_VERSION}`;
 
 /**
  * Açılış sahneleri: dört ideolojinin Blender döngüleri (ui/menuIdeology.js IDEOLOGY_SCENES).
